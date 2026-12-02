@@ -1,10 +1,11 @@
-"""SMTP email automation service for TechNova Academy lead notifications."""
+"""Resend HTTP API email automation for Codenixia AI lead notifications."""
 
 from __future__ import annotations
 
+import json
 import logging
-import smtplib
-import ssl
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Any, Dict
@@ -29,13 +30,13 @@ class EmailResult:
 def build_lead_notification_email(lead: Dict[str, Any], config: AppConfig) -> EmailMessage:
     """Compose the administrator notification email for a new lead."""
     msg = EmailMessage()
-    msg["Subject"] = "New Lead Received – TechNova Academy"
+    msg["Subject"] = "New Lead Received – Codenixia AI"
     msg["From"] = config.sender_email
     msg["To"] = config.admin_email
     msg["Reply-To"] = str(lead["email"])
 
     body = (
-        "A new prospective student inquiry has been submitted through BizAssist AI.\n\n"
+        "A new prospective student inquiry has been submitted through Codenixia AI.\n\n"
         "Lead Details\n"
         "------------\n"
         f"Customer Name:     {lead['full_name']}\n"
@@ -46,17 +47,35 @@ def build_lead_notification_email(lead: Dict[str, Any], config: AppConfig) -> Em
         "Message:\n"
         f"{lead['message']}\n\n"
         "--\n"
-        "TechNova Academy | BizAssist AI Automation System\n"
+        "Codenixia AI | Codenixia AI Automation System\n"
     )
     msg.set_content(body)
     return msg
 
 
+def _post_resend(payload: Dict[str, Any], config: AppConfig) -> Dict[str, Any]:
+    """POST an email payload to the Resend API using only the standard library."""
+    request = urllib.request.Request(
+        config.resend_api_url,
+        data=json.dumps(payload).encode("utf-8"),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {config.resend_api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "Codenixia-AI/1.0",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=config.email_timeout_seconds) as response:
+        raw = response.read().decode("utf-8", "replace")
+    return json.loads(raw) if raw else {}
+
+
 def send_lead_notification(lead: Dict[str, Any], config: AppConfig) -> EmailResult:
-    """Send an SMTP notification email to the configured admin recipient."""
-    if not config.smtp_configured:
+    """Send a lead notification through the Resend HTTP API."""
+    if not config.email_configured:
         warning = (
-            "SMTP email credentials are not configured. Lead was saved, "
+            "Email API credentials are not configured. Lead was saved, "
             "but automatic email notification was skipped."
         )
         logger.warning(warning)
@@ -64,44 +83,55 @@ def send_lead_notification(lead: Dict[str, Any], config: AppConfig) -> EmailResu
             sent=False,
             status="not_configured",
             message=warning,
-            error="SMTP configuration incomplete",
+            error="Resend API configuration incomplete",
         )
 
     email_msg = build_lead_notification_email(lead, config)
-    ssl_context = ssl.create_default_context()
+    payload = {
+        "from": config.sender_email,
+        "to": [config.admin_email],
+        "subject": email_msg["Subject"],
+        "text": email_msg.get_content(),
+        "reply_to": str(lead["email"]),
+    }
 
     try:
-        if config.smtp_use_ssl:
-            with smtplib.SMTP_SSL(
-                config.smtp_host,
-                config.smtp_port,
-                timeout=config.smtp_timeout_seconds,
-                context=ssl_context,
-            ) as server:
-                server.login(config.smtp_username, config.smtp_password)
-                server.send_message(email_msg)
-        else:
-            with smtplib.SMTP(
-                config.smtp_host,
-                config.smtp_port,
-                timeout=config.smtp_timeout_seconds,
-            ) as server:
-                server.ehlo()
-                if config.smtp_use_tls:
-                    server.starttls(context=ssl_context)
-                    server.ehlo()
-                server.login(config.smtp_username, config.smtp_password)
-                server.send_message(email_msg)
-
+        result = _post_resend(payload, config)
         sent_at = utc_now_iso()
+        logger.info(
+            "Sent lead notification via Resend for lead id=%s (email id=%s)",
+            lead.get("id"),
+            result.get("id", "unknown"),
+        )
         return EmailResult(
             sent=True,
             status="sent",
             message="Notification email delivered to administrator.",
             sent_at=sent_at,
         )
-    except Exception as exc:  # noqa: BLE001 - capture any SMTP/network/auth failure safely
-        logger.exception("Failed to send SMTP notification for lead id=%s", lead.get("id"))
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001 - best-effort error body read
+            detail = ""
+        error_text = f"Resend API HTTP {exc.code}: {detail or exc.reason}"
+        logger.error(
+            "Failed to send Resend notification for lead id=%s: %s",
+            lead.get("id"),
+            error_text,
+        )
+        return EmailResult(
+            sent=False,
+            status="failed",
+            message=(
+                "Your inquiry was saved, but the email notification could not be delivered. "
+                "Our team can still view your submission and retry notification from the dashboard."
+            ),
+            error=error_text,
+        )
+    except Exception as exc:  # noqa: BLE001 - capture any network/JSON/API failure safely
+        logger.exception("Failed to send Resend notification for lead id=%s", lead.get("id"))
         return EmailResult(
             sent=False,
             status="failed",
