@@ -1,11 +1,89 @@
-"""SQLite persistence layer for leads and chat activity."""
+"""Database persistence layer for leads and chat activity.
+
+Supports both:
+- Neon Postgres in production, via the ``DATABASE_URL`` environment variable.
+- SQLite for local development and tests, via ``DATABASE_PATH``.
+"""
 
 from __future__ import annotations
 
-import sqlite3
+import json
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Engine,
+    Index,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    event,
+    func,
+    select,
+    text,
+)
+
+DatabaseTarget = Path | str
+
+from .seeds import SEED_COURSES
+
+metadata = MetaData()
+
+leads = Table(
+    "leads",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("full_name", Text, nullable=False),
+    Column("email", Text, nullable=False),
+    Column("phone", Text, nullable=False),
+    Column("interested_course", Text, nullable=False),
+    Column("message", Text, nullable=False),
+    Column("email_status", Text, nullable=False, server_default="pending"),
+    Column("email_error", Text, nullable=True),
+    Column("email_sent_at", Text, nullable=True),
+    Column("created_at", Text, nullable=False),
+)
+
+chat_activity = Table(
+    "chat_activity",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("session_id", Text, nullable=False),
+    Column("user_message", Text, nullable=False),
+    Column("assistant_response", Text, nullable=False),
+    Column("status", Text, nullable=False, server_default="success"),
+    Column("created_at", Text, nullable=False),
+)
+
+courses_table = Table(
+    "courses",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("name", Text, nullable=False),
+    Column("duration", Text, nullable=False, server_default=""),
+    Column("level", Text, nullable=False, server_default=""),
+    Column("summary", Text, nullable=False, server_default=""),
+    Column("highlights_json", Text, nullable=False, server_default="[]"),
+    Column("is_active", Boolean, nullable=False, server_default=text("true")),
+    Column("sort_order", Integer, nullable=False, server_default=text("0")),
+    Column("created_at", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+    UniqueConstraint("name", name="uq_courses_name"),
+)
+
+Index("idx_leads_created_at", leads.c.created_at.desc())
+Index("idx_leads_email_course", func.lower(leads.c.email), leads.c.interested_course)
+Index("idx_chat_session_created", chat_activity.c.session_id, chat_activity.c.created_at.desc())
+
+_engines: Dict[str, Engine] = {}
+_engines_lock = threading.Lock()
 
 
 def utc_now_iso() -> str:
@@ -13,61 +91,140 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def get_connection(db_path: Path) -> sqlite3.Connection:
-    """Open a configured SQLite connection ensuring the parent directory exists."""
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path), timeout=10.0)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
-    return conn
+def _normalize_url(target: DatabaseTarget) -> str:
+    """Convert a SQLite Path or Neon URL into a SQLAlchemy connection URL."""
+    if isinstance(target, Path):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        return f"sqlite:///{target.as_posix()}"
+
+    raw = str(target or "").strip()
+    if not raw:
+        return "sqlite://"
+    if raw.startswith("postgres://"):
+        return "postgresql+psycopg://" + raw[len("postgres://") :]
+    if raw.startswith("postgresql://"):
+        return "postgresql+psycopg://" + raw[len("postgresql://") :]
+    return raw
 
 
-def init_db(db_path: Path) -> None:
-    """Create database tables and indexes if they do not exist."""
-    with get_connection(db_path) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS leads (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                full_name TEXT NOT NULL,
-                email TEXT NOT NULL,
-                phone TEXT NOT NULL,
-                interested_course TEXT NOT NULL,
-                message TEXT NOT NULL,
-                email_status TEXT NOT NULL DEFAULT 'pending',
-                email_error TEXT,
-                email_sent_at TEXT,
-                created_at TEXT NOT NULL
-            );
-            """
+def get_engine(target: DatabaseTarget) -> Engine:
+    """Return a cached SQLAlchemy engine for the given target."""
+    url = _normalize_url(target)
+    with _engines_lock:
+        engine = _engines.get(url)
+        if engine is None:
+            if url.startswith("sqlite"):
+                engine = create_engine(
+                    url,
+                    connect_args={"check_same_thread": False},
+                    future=True,
+                )
+
+                @event.listens_for(engine, "connect")
+                def _configure_sqlite(dbapi_connection, _connection_record) -> None:
+                    cursor = dbapi_connection.cursor()
+                    cursor.execute("PRAGMA journal_mode=WAL;")
+                    cursor.execute("PRAGMA foreign_keys=ON;")
+                    cursor.close()
+
+            else:
+                engine = create_engine(
+                    url,
+                    pool_pre_ping=True,
+                    pool_recycle=300,
+                    pool_size=2,
+                    max_overflow=3,
+                    future=True,
+                    # PgBouncer/Neon pooler doesn't support session-level prepared statements.
+                    connect_args={"prepare_threshold": None},
+                )
+            _engines[url] = engine
+        return engine
+
+
+def get_connection(target: DatabaseTarget):
+    """Open a SQLAlchemy connection for the configured database."""
+    return get_engine(target).connect()
+
+
+def check_database(target: DatabaseTarget) -> bool:
+    """Return True when the database accepts a trivial query."""
+    with get_connection(target) as conn:
+        conn.execute(text("SELECT 1"))
+    return True
+
+
+def init_db(target: DatabaseTarget, schema_target: Optional[DatabaseTarget] = None) -> None:
+    """Create database tables and indexes if they do not exist.
+
+    ``schema_target`` may point at a direct (non-pooled) connection string for DDL,
+    while ``target`` remains the pooled URL used for normal query traffic.
+    Seeds the ``courses`` table once, the first time it is created.
+    """
+    schema_engine = get_engine(schema_target or target)
+    metadata.create_all(schema_engine)
+    seed_courses_if_empty(get_engine(target))
+
+
+def seed_courses_if_empty(engine: Engine) -> None:
+    """Insert seed courses when the `courses` table has no rows."""
+    with engine.begin() as conn:
+        count = conn.execute(text("SELECT COUNT(*) FROM courses")).scalar_one()
+        if int(count or 0) > 0:
+            return
+        timestamp = utc_now_iso()
+        for course in SEED_COURSES:
+            conn.execute(
+                courses_table.insert().values(
+                    name=course["name"],
+                    duration=course.get("duration", ""),
+                    level=course.get("level", ""),
+                    summary=course.get("summary", ""),
+                    highlights_json=json.dumps(course.get("highlights", [])),
+                    is_active=True,
+                    sort_order=int(course.get("sort_order", 0)),
+                    created_at=timestamp,
+                    updated_at=timestamp,
+                )
+            )
+
+
+def _row_to_course(row: Any) -> Dict[str, Any]:
+    """Convert a `courses` row into the shape expected by the API/frontend."""
+    data = dict(row)
+    raw_highlights = data.get("highlights_json") or "[]"
+    try:
+        highlights = json.loads(raw_highlights) if isinstance(raw_highlights, str) else raw_highlights
+    except json.JSONDecodeError:
+        highlights = []
+    data["highlights"] = highlights if isinstance(highlights, list) else []
+    return data
+
+
+def list_courses(target: DatabaseTarget, *, active_only: bool = True) -> List[Dict[str, Any]]:
+    """Return courses from the database in stable display order."""
+    clauses = ["is_active = :active"] if active_only else []
+    params: Dict[str, Any] = {"active": True} if active_only else {}
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with get_connection(target) as conn:
+        rows = (
+            conn.execute(
+                text(f"SELECT * FROM courses {where_sql} ORDER BY sort_order ASC, id ASC"),
+                params,
+            )
+            .mappings()
+            .all()
         )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS chat_activity (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                session_id TEXT NOT NULL,
-                user_message TEXT NOT NULL,
-                assistant_response TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'success',
-                created_at TEXT NOT NULL
-            );
-            """
-        )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_leads_created_at ON leads (created_at DESC);"
-        )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_leads_email_course ON leads (LOWER(email), interested_course);"
-        )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_chat_session_created ON chat_activity (session_id, created_at DESC);"
-        )
-        conn.commit()
+    return [_row_to_course(row) for row in rows]
+
+
+def list_course_names(target: DatabaseTarget) -> List[str]:
+    """Return active course names from the database for validation/filtering."""
+    return [str(course["name"]) for course in list_courses(target, active_only=True)]
 
 
 def find_recent_duplicate_lead(
-    db_path: Path,
+    target: DatabaseTarget,
     email: str,
     interested_course: str,
     window_minutes: int = 15,
@@ -76,24 +233,34 @@ def find_recent_duplicate_lead(
     cutoff = (datetime.now(timezone.utc) - timedelta(minutes=window_minutes)).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
     )
-    with get_connection(db_path) as conn:
-        row = conn.execute(
-            """
-            SELECT id, full_name, email, interested_course, created_at
-            FROM leads
-            WHERE LOWER(email) = LOWER(?)
-              AND interested_course = ?
-              AND created_at >= ?
-            ORDER BY id DESC
-            LIMIT 1
-            """,
-            (email.strip(), interested_course.strip(), cutoff),
-        ).fetchone()
+    with get_connection(target) as conn:
+        row = (
+            conn.execute(
+                text(
+                    """
+                    SELECT id, full_name, email, interested_course, created_at
+                    FROM leads
+                    WHERE LOWER(email) = LOWER(:email)
+                      AND interested_course = :course
+                      AND created_at >= :cutoff
+                    ORDER BY id DESC
+                    LIMIT 1
+                    """
+                ),
+                {
+                    "email": email.strip(),
+                    "course": interested_course.strip(),
+                    "cutoff": cutoff,
+                },
+            )
+            .mappings()
+            .first()
+        )
     return dict(row) if row else None
 
 
 def create_lead(
-    db_path: Path,
+    target: DatabaseTarget,
     *,
     full_name: str,
     email: str,
@@ -104,25 +271,27 @@ def create_lead(
 ) -> Dict[str, Any]:
     """Insert a new lead row and return the persisted record."""
     timestamp = created_at or utc_now_iso()
-    with get_connection(db_path) as conn:
-        cursor = conn.execute(
-            """
-            INSERT INTO leads (
-                full_name, email, phone, interested_course, message,
-                email_status, email_error, email_sent_at, created_at
+    with get_engine(target).begin() as conn:
+        result = conn.execute(
+            leads.insert().values(
+                full_name=full_name,
+                email=email,
+                phone=phone,
+                interested_course=interested_course,
+                message=message,
+                email_status="pending",
+                email_error=None,
+                email_sent_at=None,
+                created_at=timestamp,
             )
-            VALUES (?, ?, ?, ?, ?, 'pending', NULL, NULL, ?)
-            """,
-            (full_name, email, phone, interested_course, message, timestamp),
         )
-        lead_id = cursor.lastrowid
-        conn.commit()
-        row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+        lead_id = result.inserted_primary_key[0]
+        row = conn.execute(select(leads).where(leads.c.id == lead_id)).mappings().first()
     return dict(row)
 
 
 def update_lead_email_status(
-    db_path: Path,
+    target: DatabaseTarget,
     lead_id: int,
     *,
     email_status: str,
@@ -130,31 +299,29 @@ def update_lead_email_status(
     email_sent_at: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Update email notification status metadata for an existing lead."""
-    with get_connection(db_path) as conn:
+    with get_engine(target).begin() as conn:
         conn.execute(
-            """
-            UPDATE leads
-            SET email_status = ?,
-                email_error = ?,
-                email_sent_at = ?
-            WHERE id = ?
-            """,
-            (email_status, email_error, email_sent_at, lead_id),
+            leads.update()
+            .where(leads.c.id == lead_id)
+            .values(
+                email_status=email_status,
+                email_error=email_error,
+                email_sent_at=email_sent_at,
+            )
         )
-        conn.commit()
-        row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+        row = conn.execute(select(leads).where(leads.c.id == lead_id)).mappings().first()
     return dict(row) if row else None
 
 
-def get_lead_by_id(db_path: Path, lead_id: int) -> Optional[Dict[str, Any]]:
+def get_lead_by_id(target: DatabaseTarget, lead_id: int) -> Optional[Dict[str, Any]]:
     """Fetch a single lead record by primary key."""
-    with get_connection(db_path) as conn:
-        row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+    with get_connection(target) as conn:
+        row = conn.execute(select(leads).where(leads.c.id == lead_id)).mappings().first()
     return dict(row) if row else None
 
 
 def query_leads(
-    db_path: Path,
+    target: DatabaseTarget,
     *,
     search: str = "",
     course: str = "",
@@ -163,25 +330,27 @@ def query_leads(
 ) -> List[Dict[str, Any]]:
     """Query leads with parameterized search, filtering, and safe sort mapping."""
     clauses: List[str] = []
-    params: List[Any] = []
+    params: Dict[str, Any] = {}
 
     cleaned_search = search.strip()
     if cleaned_search:
-        like_term = f"%{cleaned_search}%"
         clauses.append(
-            "(full_name LIKE ? OR email LIKE ? OR phone LIKE ? OR message LIKE ?)"
+            "(LOWER(full_name) LIKE LOWER(:search) "
+            "OR LOWER(email) LIKE LOWER(:search) "
+            "OR LOWER(phone) LIKE LOWER(:search) "
+            "OR LOWER(message) LIKE LOWER(:search))"
         )
-        params.extend([like_term, like_term, like_term, like_term])
+        params["search"] = f"%{cleaned_search}%"
 
     cleaned_course = course.strip()
     if cleaned_course and cleaned_course.lower() != "all":
-        clauses.append("interested_course = ?")
-        params.append(cleaned_course)
+        clauses.append("interested_course = :course")
+        params["course"] = cleaned_course
 
     cleaned_status = email_status.strip().lower()
     if cleaned_status and cleaned_status != "all":
-        clauses.append("email_status = ?")
-        params.append(cleaned_status)
+        clauses.append("email_status = :email_status")
+        params["email_status"] = cleaned_status
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 
@@ -193,16 +362,20 @@ def query_leads(
     }
     order_sql = sort_map.get(sort, sort_map["newest"])
 
-    with get_connection(db_path) as conn:
-        rows = conn.execute(
-            f"SELECT * FROM leads {where_sql} ORDER BY {order_sql}",
-            tuple(params),
-        ).fetchall()
+    with get_connection(target) as conn:
+        rows = (
+            conn.execute(
+                text(f"SELECT * FROM leads {where_sql} ORDER BY {order_sql}"),
+                params,
+            )
+            .mappings()
+            .all()
+        )
     return [dict(row) for row in rows]
 
 
 def log_chat_activity(
-    db_path: Path,
+    target: DatabaseTarget,
     *,
     session_id: str,
     user_message: str,
@@ -212,19 +385,20 @@ def log_chat_activity(
 ) -> int:
     """Persist a chatbot user/assistant exchange."""
     timestamp = created_at or utc_now_iso()
-    with get_connection(db_path) as conn:
-        cursor = conn.execute(
-            """
-            INSERT INTO chat_activity (session_id, user_message, assistant_response, status, created_at)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (session_id, user_message, assistant_response, status, timestamp),
+    with get_engine(target).begin() as conn:
+        result = conn.execute(
+            chat_activity.insert().values(
+                session_id=session_id,
+                user_message=user_message,
+                assistant_response=assistant_response,
+                status=status,
+                created_at=timestamp,
+            )
         )
-        conn.commit()
-        return int(cursor.lastrowid)
+        return int(result.inserted_primary_key[0])
 
 
-def get_dashboard_metrics(db_path: Path, known_courses: List[str]) -> Dict[str, Any]:
+def get_dashboard_metrics(target: DatabaseTarget, known_courses: List[str]) -> Dict[str, Any]:
     """Compute summary counts, course-wise breakdown, and recent chat metrics."""
     seven_days_ago = (datetime.now(timezone.utc) - timedelta(days=7)).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
@@ -233,34 +407,52 @@ def get_dashboard_metrics(db_path: Path, known_courses: List[str]) -> Dict[str, 
         "%Y-%m-%dT%H:%M:%SZ"
     )
 
-    with get_connection(db_path) as conn:
-        total_leads = conn.execute("SELECT COUNT(*) FROM leads").fetchone()[0]
+    with get_connection(target) as conn:
+        total_leads = conn.execute(text("SELECT COUNT(*) FROM leads")).scalar_one()
         recent_leads_count = conn.execute(
-            "SELECT COUNT(*) FROM leads WHERE created_at >= ?",
-            (seven_days_ago,),
-        ).fetchone()[0]
+            text("SELECT COUNT(*) FROM leads WHERE created_at >= :cutoff"),
+            {"cutoff": seven_days_ago},
+        ).scalar_one()
         failed_emails_count = conn.execute(
-            "SELECT COUNT(*) FROM leads WHERE email_status IN ('failed', 'not_configured')"
-        ).fetchone()[0]
-        total_chats_count = conn.execute("SELECT COUNT(*) FROM chat_activity").fetchone()[0]
+            text(
+                "SELECT COUNT(*) FROM leads "
+                "WHERE email_status IN ('failed', 'not_configured')"
+            )
+        ).scalar_one()
+        total_chats_count = conn.execute(text("SELECT COUNT(*) FROM chat_activity")).scalar_one()
         recent_chats_count = conn.execute(
-            "SELECT COUNT(*) FROM chat_activity WHERE created_at >= ?",
-            (twenty_four_hours_ago,),
-        ).fetchone()[0]
+            text("SELECT COUNT(*) FROM chat_activity WHERE created_at >= :cutoff"),
+            {"cutoff": twenty_four_hours_ago},
+        ).scalar_one()
 
-        course_rows = conn.execute(
-            "SELECT interested_course, COUNT(*) AS cnt FROM leads GROUP BY interested_course"
-        ).fetchall()
-        raw_course_counts = {row["interested_course"]: int(row["cnt"]) for row in course_rows}
+        course_rows = (
+            conn.execute(
+                text(
+                    "SELECT interested_course, COUNT(*) AS cnt "
+                    "FROM leads GROUP BY interested_course"
+                )
+            )
+            .mappings()
+            .all()
+        )
+        raw_course_counts = {
+            row["interested_course"]: int(row["cnt"]) for row in course_rows
+        }
 
-        recent_chats = conn.execute(
-            """
-            SELECT id, session_id, user_message, assistant_response, status, created_at
-            FROM chat_activity
-            ORDER BY created_at DESC, id DESC
-            LIMIT 8
-            """
-        ).fetchall()
+        recent_chats = (
+            conn.execute(
+                text(
+                    """
+                    SELECT id, session_id, user_message, assistant_response, status, created_at
+                    FROM chat_activity
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT 8
+                    """
+                )
+            )
+            .mappings()
+            .all()
+        )
 
     course_breakdown = []
     for name in known_courses:

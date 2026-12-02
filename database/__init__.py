@@ -1,1 +1,1 @@
-"""Database package for BizAssist AI."""
+"""Database package for Codenixia AI."""
