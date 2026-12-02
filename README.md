@@ -50,7 +50,8 @@ Educational institutions and training academies often face:
   - Clear warning reporting and dashboard retry capability when email delivery fails or credentials are unset.
 - **Protected Admin Dashboard:**
   - Werkzeug password hashing, secure session cookies, CSRF protection, and `@admin_required` route guards.
-  - JSON admin APIs consumed by the React client (`/api/admin/session`, `/api/admin/login`, `/api/admin/dashboard`).
+  - JSON admin APIs consumed by the React client (`/api/admin/session`, `/api/admin/login`, `/api/admin/dashboard`, `/api/admin/courses`).
+  - Admins can add, edit, activate/hide, reorder, and delete dynamic courses stored in Postgres (`CourseManager` UI + `/api/admin/courses` CRUD).
   - KPI cards (Total Leads, 7-day Recent Leads, Chat Activity, Unsent Email Alerts).
   - Course-wise lead distribution progress bars and Recent AI Chat Activity feed.
   - Search by keyword, filter by course or email status, sort submissions, inspect individual lead details in a modal, and retry failed email notifications.

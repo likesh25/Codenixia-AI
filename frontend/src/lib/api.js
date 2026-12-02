@@ -129,6 +129,22 @@ export const api = {
     return request(`/api/admin/dashboard${queryString(params)}`);
   },
 
+  async adminCourses() {
+    return request("/api/admin/courses");
+  },
+
+  async createCourse(payload) {
+    return request("/api/admin/courses", { method: "POST", body: payload });
+  },
+
+  async updateCourse(id, payload) {
+    return request(`/api/admin/courses/${id}`, { method: "PUT", body: payload });
+  },
+
+  async deleteCourse(id) {
+    return request(`/api/admin/courses/${id}`, { method: "DELETE", body: {} });
+  },
+
   async leadDetail(id) {
     return request(`/admin/api/leads/${id}`);
   },

@@ -223,6 +223,85 @@ def list_course_names(target: DatabaseTarget) -> List[str]:
     return [str(course["name"]) for course in list_courses(target, active_only=True)]
 
 
+def get_course(target: DatabaseTarget, course_id: int) -> Optional[Dict[str, Any]]:
+    """Fetch one course by id."""
+    with get_connection(target) as conn:
+        row = conn.execute(select(courses_table).where(courses_table.c.id == course_id)).mappings().first()
+    return _row_to_course(row) if row else None
+
+
+def create_course(
+    target: DatabaseTarget,
+    *,
+    name: str,
+    duration: str,
+    level: str,
+    summary: str,
+    highlights: List[str],
+    is_active: bool = True,
+    sort_order: int = 0,
+) -> Dict[str, Any]:
+    """Insert a course and return it."""
+    timestamp = utc_now_iso()
+    with get_engine(target).begin() as conn:
+        result = conn.execute(
+            courses_table.insert().values(
+                name=name,
+                duration=duration,
+                level=level,
+                summary=summary,
+                highlights_json=json.dumps(highlights),
+                is_active=is_active,
+                sort_order=sort_order,
+                created_at=timestamp,
+                updated_at=timestamp,
+            )
+        )
+        course_id = result.inserted_primary_key[0]
+        row = conn.execute(select(courses_table).where(courses_table.c.id == course_id)).mappings().first()
+    return _row_to_course(row)
+
+
+def update_course(
+    target: DatabaseTarget,
+    course_id: int,
+    *,
+    name: str,
+    duration: str,
+    level: str,
+    summary: str,
+    highlights: List[str],
+    is_active: bool,
+    sort_order: int,
+) -> Optional[Dict[str, Any]]:
+    """Update a course and return it."""
+    timestamp = utc_now_iso()
+    with get_engine(target).begin() as conn:
+        conn.execute(
+            courses_table.update()
+            .where(courses_table.c.id == course_id)
+            .values(
+                name=name,
+                duration=duration,
+                level=level,
+                summary=summary,
+                highlights_json=json.dumps(highlights),
+                is_active=is_active,
+                sort_order=sort_order,
+                updated_at=timestamp,
+            )
+        )
+        row = conn.execute(select(courses_table).where(courses_table.c.id == course_id)).mappings().first()
+    return _row_to_course(row) if row else None
+
+
+def delete_course(target: DatabaseTarget, course_id: int) -> bool:
+    """Delete a course by id."""
+    with get_engine(target).begin() as conn:
+        result = conn.execute(courses_table.delete().where(courses_table.c.id == course_id))
+    return int(result.rowcount or 0) > 0
+
+
 def find_recent_duplicate_lead(
     target: DatabaseTarget,
     email: str,

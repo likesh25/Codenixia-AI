@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import re
 import secrets
 import uuid
 from datetime import timedelta
@@ -22,13 +23,16 @@ from flask import (
     url_for,
 )
 from flask_cors import CORS
+from sqlalchemy.exc import IntegrityError
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash
 
 from config import AppConfig
 from database.db import (
     check_database,
+    create_course,
     create_lead,
+    delete_course,
     find_recent_duplicate_lead,
     get_dashboard_metrics,
     get_lead_by_id,
@@ -37,6 +41,7 @@ from database.db import (
     list_courses,
     log_chat_activity,
     query_leads,
+    update_course,
     update_lead_email_status,
     utc_now_iso,
 )
@@ -55,6 +60,16 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+
+def _parse_bool_value(value: Any, default: bool = False) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _client_ip() -> str:
@@ -451,6 +466,96 @@ def create_app(config: AppConfig | None = None) -> Flask:
                 "csrf_token": get_csrf_token(),
             }
         ), 200
+
+    def _clean_course_payload(raw_payload: Dict[str, Any]) -> tuple[Dict[str, Any], str | None]:
+        """Validate admin course create/update payloads."""
+        name = str(raw_payload.get("name") or "").strip()
+        duration = str(raw_payload.get("duration") or "").strip()
+        level = str(raw_payload.get("level") or "").strip()
+        summary = str(raw_payload.get("summary") or "").strip()
+        if not name:
+            return {}, "Course name is required."
+        if not duration:
+            return {}, "Course duration is required."
+        if not level:
+            return {}, "Course level is required."
+        if not summary:
+            return {}, "Course summary is required."
+
+        raw_highlights = raw_payload.get("highlights") or []
+        if isinstance(raw_highlights, str):
+            highlights = [item.strip() for item in re.split(r"[,\n]", raw_highlights) if item.strip()]
+        elif isinstance(raw_highlights, list):
+            highlights = [str(item).strip() for item in raw_highlights if str(item).strip()]
+        else:
+            return {}, "Course highlights must be a list or comma-separated string."
+
+        try:
+            sort_order = int(raw_payload.get("sort_order") or 0)
+        except (TypeError, ValueError):
+            return {}, "Sort order must be an integer."
+
+        values = {
+            "name": name[:200],
+            "duration": duration[:100],
+            "level": level[:100],
+            "summary": summary[:2000],
+            "highlights": highlights,
+            "is_active": _parse_bool_value(raw_payload.get("is_active"), True),
+            "sort_order": sort_order,
+        }
+        return values, None
+
+    @app.get("/api/admin/courses")
+    @admin_required
+    def api_admin_courses():
+        return jsonify({"ok": True, "courses": list_courses(app_config.database_target, active_only=False)}), 200
+
+    @app.post("/api/admin/courses")
+    @admin_required
+    def api_admin_create_course():
+        if not verify_csrf():
+            return jsonify({"ok": False, "message": "Invalid security token."}), 403
+        raw_payload = request.get_json(silent=True)
+        if not isinstance(raw_payload, dict):
+            return jsonify({"ok": False, "message": "Invalid course payload."}), 400
+        values, error = _clean_course_payload(raw_payload)
+        if error:
+            return jsonify({"ok": False, "message": error}), 400
+        try:
+            course = create_course(app_config.database_target, **values)
+        except IntegrityError:
+            return jsonify({"ok": False, "message": "A course with this name already exists."}), 409
+        return jsonify({"ok": True, "course": course}), 201
+
+    @app.route("/api/admin/courses/<int:course_id>", methods=["PUT", "PATCH", "POST"])
+    @admin_required
+    def api_admin_update_course(course_id: int):
+        if not verify_csrf():
+            return jsonify({"ok": False, "message": "Invalid security token."}), 403
+        raw_payload = request.get_json(silent=True)
+        if not isinstance(raw_payload, dict):
+            return jsonify({"ok": False, "message": "Invalid course payload."}), 400
+        values, error = _clean_course_payload(raw_payload)
+        if error:
+            return jsonify({"ok": False, "message": error}), 400
+        try:
+            course = update_course(app_config.database_target, course_id, **values)
+        except IntegrityError:
+            return jsonify({"ok": False, "message": "A course with this name already exists."}), 409
+        if course is None:
+            return jsonify({"ok": False, "message": "Course not found."}), 404
+        return jsonify({"ok": True, "course": course}), 200
+
+    @app.delete("/api/admin/courses/<int:course_id>")
+    @admin_required
+    def api_admin_delete_course(course_id: int):
+        if not verify_csrf():
+            return jsonify({"ok": False, "message": "Invalid security token."}), 403
+        deleted = delete_course(app_config.database_target, course_id)
+        if not deleted:
+            return jsonify({"ok": False, "message": "Course not found."}), 404
+        return jsonify({"ok": True, "message": "Course deleted."}), 200
 
     @app.post("/api/admin/login")
     def api_admin_login():

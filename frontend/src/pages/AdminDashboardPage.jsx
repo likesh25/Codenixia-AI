@@ -33,6 +33,7 @@ import {
 } from "../components/ui";
 import { useApp } from "../context/AppContext";
 import { api } from "../lib/api";
+import CourseManager from "../components/CourseManager";
 import { bootstrap } from "../lib/bootstrap";
 import { formatDateTime, initials, normalizeStatus } from "../lib/format";
 
@@ -161,7 +162,7 @@ function LeadDetail({ detail, loading, error, onRetry, retrying }) {
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate();
-  const { config, updateAdmin } = useApp();
+  const { config, updateAdmin, refreshConfig } = useApp();
   const initialData = bootstrap.page === "dashboard" ? bootstrap.dashboard : null;
 
   const [data, setData] = useState(initialData);
@@ -442,6 +443,15 @@ export default function AdminDashboardPage() {
           {kpis.map((kpi) => (
             <KpiCard key={kpi.label} {...kpi} value={loading && !data ? "…" : kpi.value} />
           ))}
+        </div>
+
+        <div className="mt-5">
+          <CourseManager
+            onChanged={async () => {
+              await refreshConfig();
+              await loadDashboard(filters, { quiet: true });
+            }}
+          />
         </div>
 
         <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
