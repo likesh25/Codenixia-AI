@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for BizAssist AI."""
+"""Shared pytest fixtures for Codenixia AI."""
 
 from __future__ import annotations
 
@@ -32,16 +32,19 @@ def make_test_app(tmp_path: Path):
         env_overrides: Dict[str, object] = {
             "SECRET_KEY": "test-secret-key-not-for-production",
             "DATABASE_PATH": str(db_file),
+            "DATABASE_URL": "",
+            "DATABASE_URL_UNPOOLED": "",
+            "CROSS_SITE_COOKIES": "false",
+            "FRONTEND_ORIGINS": "",
             "ADMIN_USERNAME": "admin",
             "ADMIN_PASSWORD": "StrongTestPassword!123",
             "GEMINI_API_KEY": "",
             "GEMINI_MODEL": "gemini-2.5-flash",
-            "SMTP_HOST": "",
-            "SMTP_PORT": "587",
-            "SMTP_USERNAME": "",
-            "SMTP_PASSWORD": "",
+            "RESEND_API_KEY": "",
+            "RESEND_API_URL": "https://api.resend.com/emails",
             "SENDER_EMAIL": "",
             "ADMIN_EMAIL": "",
+            "EMAIL_TIMEOUT_SECONDS": "15",
             "CHAT_RATE_LIMIT_MAX": "100",
             "LEAD_RATE_LIMIT_MAX": "100",
         }

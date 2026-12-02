@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from config import COURSE_NAMES, AppConfig
+from database.seeds import SEED_COURSES
+from config import AppConfig
+
+COURSE_NAMES = [str(course["name"]) for course in SEED_COURSES]
 from database.db import (
     create_lead,
     find_recent_duplicate_lead,
@@ -116,9 +119,7 @@ def test_sqlite_persistence_across_reinit(tmp_path: Path):
 def test_build_lead_notification_email_contents():
     cfg = AppConfig.from_env(
         {
-            "SMTP_HOST": "smtp.test.local",
-            "SMTP_USERNAME": "mailer@technova.test",
-            "SMTP_PASSWORD": "secret",
+            "RESEND_API_KEY": "re_test_key",
             "SENDER_EMAIL": "noreply@technova.test",
             "ADMIN_EMAIL": "admissions@technova.test",
         }
@@ -134,7 +135,7 @@ def test_build_lead_notification_email_contents():
         },
         cfg,
     )
-    assert msg["Subject"] == "New Lead Received – TechNova Academy"
+    assert msg["Subject"] == "New Lead Received – Codenixia AI"
     assert msg["From"] == "noreply@technova.test"
     assert msg["To"] == "admissions@technova.test"
     body = msg.get_content()

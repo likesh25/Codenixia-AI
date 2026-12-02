@@ -1,4 +1,4 @@
-"""Gunicorn production server configuration for BizAssist AI."""
+"""Gunicorn production server configuration for Codenixia AI."""
 
 import os
 

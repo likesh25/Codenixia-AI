@@ -1,13 +1,12 @@
-"""Integration tests for Flask routes, Gemini chatbot, SMTP automation, and Admin Dashboard."""
+"""Integration tests for Flask routes, Gemini chatbot, Resend email automation, and Admin Dashboard."""
 
 from __future__ import annotations
 
 from html import unescape
-import smtplib
+import urllib.error
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from config import COURSES
 from database.db import get_lead_by_id, query_leads
 from tests.conftest import extract_csrf_token
 
@@ -20,9 +19,8 @@ def test_landing_page_and_health(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = unescape(resp.get_data(as_text=True))
-    assert "TechNova Academy" in html
-    assert "BizAssist AI" in html
-    for course in COURSES:
+    assert "Codenixia AI" in html
+    for course in client.get("/api/config").get_json()["courses"]:
         assert str(course["name"]) in html
         assert str(course["duration"]) in html
 
@@ -71,7 +69,7 @@ def test_chatbot_fallback_always_useful_and_suggests_coordinator(client):
     pricing_reply = pricing.get_json()["reply"]
     assert pricing_reply.strip()
     assert "don't have" in pricing_reply.lower()
-    assert "Amit" in pricing_reply
+    assert "Likesh" in pricing_reply
     assert "Python Programming" in pricing_reply
 
     unknown = client.post(
@@ -83,7 +81,7 @@ def test_chatbot_fallback_always_useful_and_suggests_coordinator(client):
     unknown_reply = unknown.get_json()["reply"]
     assert unknown_reply.strip()
     assert "don't have" in unknown_reply.lower()
-    assert "Amit" in unknown_reply
+    assert "Likesh" in unknown_reply
 
 
 def test_chatbot_gemini_integration_and_session_context(make_test_app):
@@ -149,7 +147,7 @@ def test_chatbot_handles_gemini_exception_gracefully(make_test_app):
     assert "Web Development" in data["reply"]
 
 
-def test_lead_submission_unconfigured_smtp_keeps_lead_and_warns(app, client):
+def test_lead_submission_unconfigured_email_keeps_lead_and_warns(app, client):
     csrf = extract_csrf_token(client.get("/").get_data(as_text=True))
 
     payload = {
@@ -176,25 +174,20 @@ def test_lead_submission_unconfigured_smtp_keeps_lead_and_warns(app, client):
     assert dup.status_code == 409
 
 
-def test_lead_submission_smtp_success_and_failure_resilience(make_test_app):
+def test_lead_submission_email_success_and_failure_resilience(make_test_app):
     app = make_test_app(
-        SMTP_HOST="smtp.test.local",
-        SMTP_PORT="587",
-        SMTP_USE_TLS="true",
-        SMTP_USERNAME="bot@technova.test",
-        SMTP_PASSWORD="app-password",
+        RESEND_API_KEY="re_test_key",
         SENDER_EMAIL="noreply@technova.test",
         ADMIN_EMAIL="admissions@technova.test",
     )
     client = app.test_client()
     csrf = extract_csrf_token(client.get("/").get_data(as_text=True))
 
-    # Case 1: SMTP delivers successfully
-    mock_smtp_instance = MagicMock()
-    mock_smtp_cm = MagicMock()
-    mock_smtp_cm.__enter__.return_value = mock_smtp_instance
-
-    with patch("services.email_service.smtplib.SMTP", return_value=mock_smtp_cm) as smtp_cls:
+    # Case 1: Resend API delivers successfully
+    with patch(
+        "services.email_service._post_resend",
+        return_value={"id": "email_123"},
+    ) as post_resend:
         r1 = client.post(
             "/api/leads",
             json={
@@ -210,15 +203,17 @@ def test_lead_submission_smtp_success_and_failure_resilience(make_test_app):
     d1 = r1.get_json()
     assert d1["email_sent"] is True
     assert d1["email_status"] == "sent"
-    smtp_cls.assert_called_once()
-    mock_smtp_instance.starttls.assert_called_once()
-    mock_smtp_instance.login.assert_called_once_with("bot@technova.test", "app-password")
-    mock_smtp_instance.send_message.assert_called_once()
+    post_resend.assert_called_once()
+    payload = post_resend.call_args.args[0]
+    assert payload["from"] == "noreply@technova.test"
+    assert payload["to"] == ["admissions@technova.test"]
+    assert payload["reply_to"] == "sam@test.org"
+    assert "Sam Patel" in payload["text"]
 
-    # Case 2: SMTP fails, lead must still remain stored in SQLite
+    # Case 2: API fails, lead must still remain stored in SQLite
     with patch(
-        "services.email_service.smtplib.SMTP",
-        side_effect=smtplib.SMTPException("SMTP auth failed"),
+        "services.email_service._post_resend",
+        side_effect=urllib.error.URLError("Resend auth failed"),
     ):
         r2 = client.post(
             "/api/leads",
@@ -239,16 +234,12 @@ def test_lead_submission_smtp_success_and_failure_resilience(make_test_app):
     stored = get_lead_by_id(app.config["APP_CONFIG"].database_path, d2["lead_id"])
     assert stored is not None
     assert stored["email_status"] == "failed"
-    assert "SMTP auth failed" in (stored["email_error"] or "")
+    assert "Resend auth failed" in (stored["email_error"] or "")
 
 
 def test_admin_auth_dashboard_filters_and_retry_email(make_test_app):
     app = make_test_app(
-        SMTP_HOST="smtp.test.local",
-        SMTP_PORT="587",
-        SMTP_USE_TLS="true",
-        SMTP_USERNAME="bot@technova.test",
-        SMTP_PASSWORD="app-password",
+        RESEND_API_KEY="re_test_key",
         SENDER_EMAIL="noreply@technova.test",
         ADMIN_EMAIL="admissions@technova.test",
     )
@@ -261,9 +252,12 @@ def test_admin_auth_dashboard_filters_and_retry_email(make_test_app):
     assert client.post("/admin/leads/1/retry-email").status_code == 302
     assert client.post("/admin/leads/1/retry-email", json={}).status_code == 401
 
-    # Submit two leads (one fails SMTP so we can test retry)
+    # Submit two leads (one fails Resend delivery so we can test retry)
     home_csrf = extract_csrf_token(client.get("/").get_data(as_text=True))
-    with patch("services.email_service.smtplib.SMTP", side_effect=smtplib.SMTPException("Temporary outage")):
+    with patch(
+        "services.email_service._post_resend",
+        side_effect=urllib.error.URLError("Temporary outage"),
+    ):
         client.post(
             "/api/leads",
             json={
@@ -276,9 +270,7 @@ def test_admin_auth_dashboard_filters_and_retry_email(make_test_app):
             headers={"X-CSRF-Token": home_csrf},
         )
 
-    mock_smtp_cm = MagicMock()
-    mock_smtp_cm.__enter__.return_value = MagicMock()
-    with patch("services.email_service.smtplib.SMTP", return_value=mock_smtp_cm):
+    with patch("services.email_service._post_resend", return_value={"id": "email_abc"}):
         client.post(
             "/api/leads",
             json={
@@ -327,7 +319,7 @@ def test_admin_auth_dashboard_filters_and_retry_email(make_test_app):
     leads = query_leads(app.config["APP_CONFIG"].database_path, search="Carlos")
     carlos_id = leads[0]["id"]
     dash_csrf = extract_csrf_token(dash_html)
-    with patch("services.email_service.smtplib.SMTP", return_value=mock_smtp_cm):
+    with patch("services.email_service._post_resend", return_value={"id": "email_retry"}):
         retry_resp = client.post(
             f"/admin/leads/{carlos_id}/retry-email",
             headers={"X-CSRF-Token": dash_csrf, "X-Requested-With": "fetch"},
@@ -394,6 +386,44 @@ def test_lead_validation_endpoint_and_rate_limit(make_test_app):
         headers={"X-CSRF-Token": csrf},
     )
     assert limited.status_code == 429
+
+
+def test_cross_origin_cors_and_cookie_settings(make_test_app):
+    app = make_test_app(
+        FRONTEND_ORIGINS="https://bizassist-ai-frontend.onrender.com",
+        CROSS_SITE_COOKIES="true",
+    )
+    client = app.test_client()
+    resp = client.get(
+        "/api/config",
+        headers={"Origin": "https://bizassist-ai-frontend.onrender.com"},
+    )
+    assert resp.status_code == 200
+    assert (
+        resp.headers["Access-Control-Allow-Origin"]
+        == "https://bizassist-ai-frontend.onrender.com"
+    )
+    assert resp.headers["Access-Control-Allow-Credentials"] == "true"
+    cookie = resp.headers.get("Set-Cookie") or ""
+    assert "SameSite=None" in cookie
+    assert "Secure" in cookie
+
+    nav = client.get("/")
+    assert nav.status_code == 302
+    assert nav.headers["Location"].startswith("https://bizassist-ai-frontend.onrender.com/")
+
+
+def test_database_url_takes_precedence_over_sqlite_path():
+    from config import AppConfig
+
+    cfg = AppConfig.from_env(
+        {
+            "DATABASE_URL": "postgresql://user:pass@example.neon.tech/neondb?sslmode=require",
+            "DATABASE_PATH": "instance/ignored.db",
+        }
+    )
+    assert str(cfg.database_target).startswith("postgresql://")
+
 
 
 def test_admin_login_unconfigured_returns_503(make_test_app):
