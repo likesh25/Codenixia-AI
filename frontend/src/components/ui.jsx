@@ -15,27 +15,27 @@ export function cn(...values) {
 
 const buttonVariants = {
   primary:
-    "bg-brand-600 text-white shadow-sm shadow-brand-700/25 hover:bg-brand-700 focus-visible:outline-brand-600",
-  dark: "bg-ink text-white shadow-sm hover:bg-ink-soft focus-visible:outline-ink",
+    "bg-brand-800 text-paper border border-brand-800 hover:bg-brand-900 focus-visible:outline-brand-800",
+  dark: "bg-ink text-paper border border-ink hover:bg-ink-soft focus-visible:outline-ink",
   secondary:
-    "bg-white text-ink border border-line shadow-sm hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-brand-600",
+    "bg-paper text-ink border border-line hover:border-brand-400 hover:bg-white focus-visible:outline-brand-700",
   outline:
-    "border border-line bg-transparent text-ink hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-brand-600",
-  ghost: "bg-transparent text-slate-600 hover:bg-slate-100 hover:text-ink",
+    "border border-line bg-transparent text-ink hover:border-brand-500 hover:bg-white focus-visible:outline-brand-700",
+  ghost: "bg-transparent text-slate-600 border border-transparent hover:bg-white hover:text-ink",
   danger:
-    "bg-rose-600 text-white shadow-sm shadow-rose-700/20 hover:bg-rose-700 focus-visible:outline-rose-600",
+    "bg-rose-800 text-white border border-rose-800 hover:bg-rose-900 focus-visible:outline-rose-800",
   warning:
-    "bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 focus-visible:outline-amber-500",
+    "bg-[#f8e8c8] text-marigold-dark border border-[#e7c98d] hover:bg-[#f4ddb0] focus-visible:outline-marigold-dark",
   light:
-    "bg-white text-brand-700 shadow-sm hover:bg-brand-50 focus-visible:outline-white",
+    "bg-paper text-brand-900 border border-paper hover:bg-white focus-visible:outline-paper",
   white:
-    "bg-white/10 text-white border border-white/20 backdrop-blur hover:bg-white/15 focus-visible:outline-white",
+    "bg-transparent text-paper border border-paper/35 hover:border-paper/70 hover:bg-paper/10 focus-visible:outline-paper",
 };
 
 const buttonSizes = {
-  sm: "h-9 px-3 text-xs",
-  md: "h-11 px-4 text-sm",
-  lg: "h-12 px-5 text-sm",
+  sm: "h-9 px-3.5 text-xs",
+  md: "h-11 px-5 text-sm",
+  lg: "h-12 px-6 text-sm",
   icon: "h-9 w-9",
 };
 
@@ -52,7 +52,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex select-none items-center justify-center gap-2 rounded-xl font-semibold transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55",
+        "inline-flex select-none items-center justify-center gap-2 rounded-md font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-50",
         buttonVariants[variant] ?? buttonVariants.primary,
         buttonSizes[size] ?? buttonSizes.md,
         className,
@@ -68,18 +68,18 @@ export function Button({
 
 export function Badge({ tone = "slate", className, children }) {
   const tones = {
-    slate: "bg-slate-100 text-slate-700 ring-slate-200",
-    blue: "bg-brand-50 text-brand-700 ring-brand-200",
-    green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-    amber: "bg-amber-50 text-amber-800 ring-amber-200",
-    rose: "bg-rose-50 text-rose-700 ring-rose-200",
-    violet: "bg-violet-50 text-violet-700 ring-violet-200",
-    cyan: "bg-cyan-50 text-cyan-700 ring-cyan-200",
+    slate: "bg-mist text-slate-700 border-line",
+    green: "bg-brand-50 text-brand-800 border-brand-200",
+    blue: "bg-[#e6f0f3] text-[#245262] border-[#bdd6de]",
+    amber: "bg-[#f8e8c8] text-marigold-dark border-[#e7c98d]",
+    rose: "bg-rose-50 text-rose-800 border-rose-200",
+    violet: "bg-[#eee8f4] text-[#5b3f7a] border-[#d8cbe6]",
+    cyan: "bg-[#e2f1f4] text-[#1e5665] border-[#b9dce4]",
   };
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset",
+        "inline-flex items-center gap-1 rounded-[3px] border px-2 py-0.5 text-[11px] font-semibold",
         tones[tone] ?? tones.slate,
         className,
       )}
@@ -118,40 +118,40 @@ export function Brand({ dark = false, compact = false, subtitle }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <img
-        src="/static/images/logo.svg"
+        src="/static/images/logo.png"
         alt=""
         width="40"
         height="40"
         className={cn(
-          "rounded-xl shadow-sm",
+          "rounded-[3px]",
           compact ? "h-8 w-8" : "h-10 w-10",
-          dark ? "ring-1 ring-white/20" : "",
+          dark ? "ring-1 ring-paper/25" : "ring-1 ring-ink/10",
         )}
       />
       <span className="flex flex-col leading-none">
         <span
           className={cn(
-            "font-display font-bold tracking-[-0.03em]",
-            compact ? "text-sm" : "text-[15px]",
-            dark ? "text-white" : "text-ink",
+            "font-display font-semibold tracking-[-0.02em]",
+            compact ? "text-base" : "text-lg",
+            dark ? "text-paper" : "text-ink",
           )}
         >
-          TechNova Academy
+          Codenixia AI
         </span>
         <span
           className={cn(
-            "mt-1 text-[10px] font-bold uppercase tracking-[0.18em]",
-            dark ? "text-brand-300" : "text-brand-600",
+            "mt-1 text-[10px] font-semibold tracking-[0.08em]",
+            dark ? "text-marigold" : "text-marigold-dark",
           )}
         >
-          {subtitle || "BizAssist AI"}
+          {subtitle || "Codenixia AI"}
         </span>
       </span>
     </span>
   );
 }
 
-export function SectionHeading({ eyebrow, title, description, align = "center", className }) {
+export function SectionHeading({ eyebrow, title, description, align = "left", className }) {
   return (
     <div
       className={cn(
@@ -161,15 +161,21 @@ export function SectionHeading({ eyebrow, title, description, align = "center", 
       )}
     >
       {eyebrow ? (
-        <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.22em] text-brand-600">
+        <p
+          className={cn(
+            "mb-4 flex items-center gap-3 text-xs font-semibold text-marigold-dark",
+            align === "center" && "justify-center",
+          )}
+        >
+          <span className="h-px w-7 bg-marigold" aria-hidden="true" />
           {eyebrow}
         </p>
       ) : null}
-      <h2 className="font-display text-3xl font-bold tracking-[-0.035em] text-ink sm:text-4xl">
+      <h2 className="font-display text-3xl font-semibold leading-[1.08] tracking-[-0.025em] text-ink sm:text-4xl">
         {title}
       </h2>
       {description ? (
-        <p className="mt-4 text-base leading-7 text-slate-600">{description}</p>
+        <p className="mt-4 text-base leading-7 text-slate-600 sm:text-[17px]">{description}</p>
       ) : null}
     </div>
   );
@@ -178,13 +184,16 @@ export function SectionHeading({ eyebrow, title, description, align = "center", 
 export function Field({ label, htmlFor, error, hint, required, children }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-slate-700">
+      <label
+        htmlFor={htmlFor}
+        className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-slate-700"
+      >
         {label}
-        {required ? <span className="text-rose-500">*</span> : null}
+        {required ? <span className="text-rose-600">*</span> : null}
       </label>
       {children}
       {error ? (
-        <p className="mt-1.5 text-xs font-medium text-rose-600" role="alert">
+        <p className="mt-1.5 text-xs font-medium text-rose-700" role="alert">
           {error}
         </p>
       ) : hint ? (
@@ -198,8 +207,8 @@ export function Input({ className, invalid, ...props }) {
   return (
     <input
       className={cn(
-        "h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-ink shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 disabled:bg-slate-50",
-        invalid ? "border-rose-300 bg-rose-50/30" : "border-line",
+        "h-11 w-full rounded-md border bg-white px-3.5 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 disabled:bg-mist",
+        invalid ? "border-rose-300 bg-rose-50/40" : "border-line",
         className,
       )}
       aria-invalid={invalid || undefined}
@@ -212,8 +221,8 @@ export function Select({ className, invalid, children, ...props }) {
   return (
     <select
       className={cn(
-        "h-11 w-full appearance-none rounded-xl border bg-white px-3.5 pr-9 text-sm text-ink shadow-sm outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10",
-        invalid ? "border-rose-300 bg-rose-50/30" : "border-line",
+        "h-11 w-full appearance-none rounded-md border bg-white px-3.5 pr-9 text-sm text-ink outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10",
+        invalid ? "border-rose-300 bg-rose-50/40" : "border-line",
         className,
       )}
       aria-invalid={invalid || undefined}
@@ -228,8 +237,8 @@ export function Textarea({ className, invalid, ...props }) {
   return (
     <textarea
       className={cn(
-        "w-full resize-y rounded-xl border bg-white px-3.5 py-3 text-sm text-ink shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10",
-        invalid ? "border-rose-300 bg-rose-50/30" : "border-line",
+        "w-full resize-y rounded-md border bg-white px-3.5 py-3 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10",
+        invalid ? "border-rose-300 bg-rose-50/40" : "border-line",
         className,
       )}
       aria-invalid={invalid || undefined}
@@ -240,29 +249,33 @@ export function Textarea({ className, invalid, ...props }) {
 
 export function Alert({ tone = "info", title, children, icon, className }) {
   const styles = {
-    info: "border-brand-200 bg-brand-50 text-brand-900",
-    success: "border-emerald-200 bg-emerald-50 text-emerald-900",
-    warning: "border-amber-200 bg-amber-50 text-amber-900",
-    danger: "border-rose-200 bg-rose-50 text-rose-900",
+    info: "border-brand-200 bg-brand-50 text-brand-900 border-l-brand-600",
+    success: "border-brand-200 bg-[#eaf3ec] text-brand-900 border-l-brand-600",
+    warning: "border-[#e7c98d] bg-[#fbf1dc] text-[#6d470e] border-l-marigold",
+    danger: "border-rose-200 bg-rose-50 text-rose-900 border-l-rose-700",
   };
   const defaultIcon =
     tone === "success" ? (
       <CheckCircle2 className="h-4.5 w-4.5" />
-    ) : tone === "warning" || tone === "danger" ? (
-      <AlertTriangle className="h-4.5 w-4.5" />
     ) : (
       <AlertTriangle className="h-4.5 w-4.5" />
     );
 
   return (
     <div
-      className={cn("flex gap-3 rounded-xl border px-4 py-3 text-sm", styles[tone] ?? styles.info, className)}
+      className={cn(
+        "flex gap-3 rounded-r-md border border-l-4 px-4 py-3 text-sm",
+        styles[tone] ?? styles.info,
+        className,
+      )}
       role={tone === "danger" || tone === "warning" ? "alert" : "status"}
     >
       <span className="mt-0.5 shrink-0">{icon ?? defaultIcon}</span>
       <div className="min-w-0">
         {title ? <p className="font-semibold">{title}</p> : null}
-        {children ? <div className={cn(title && "mt-0.5", "leading-6 opacity-90")}>{children}</div> : null}
+        {children ? (
+          <div className={cn(title && "mt-0.5", "leading-6 opacity-90")}>{children}</div>
+        ) : null}
       </div>
     </div>
   );
@@ -291,7 +304,7 @@ export function Modal({ open, onClose, title, children, width = "max-w-2xl" }) {
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
       <button
         type="button"
-        className="absolute inset-0 cursor-default bg-ink/55 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-brand-950/65 backdrop-blur-sm"
         aria-label="Close dialog"
         onClick={onClose}
       />
@@ -300,12 +313,12 @@ export function Modal({ open, onClose, title, children, width = "max-w-2xl" }) {
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          "relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-line bg-white shadow-lift sm:rounded-2xl",
+          "relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-t-md border border-line bg-paper shadow-[8px_8px_0_rgba(10,36,27,0.18)] sm:rounded-md",
           width,
         )}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white/95 px-5 py-4 backdrop-blur">
-          <h2 id={titleId} className="font-display text-base font-bold tracking-tight text-ink">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper/95 px-5 py-4 backdrop-blur">
+          <h2 id={titleId} className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
             {title}
           </h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
@@ -321,21 +334,26 @@ export function Modal({ open, onClose, title, children, width = "max-w-2xl" }) {
 export function Toast({ toast, onClose }) {
   useEffect(() => {
     if (!toast) return undefined;
-    const timer = window.setTimeout(onClose, 4500);
+    const timer = window.setTimeout(onClose, 5000);
     return () => window.clearTimeout(timer);
   }, [toast, onClose]);
 
   if (!toast) return null;
   const tone =
     toast.type === "success"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+      ? "border-brand-200 bg-brand-50 text-brand-900 border-l-brand-700"
       : toast.type === "error"
-        ? "border-rose-200 bg-rose-50 text-rose-900"
-        : "border-brand-200 bg-brand-50 text-brand-900";
+        ? "border-rose-200 bg-rose-50 text-rose-900 border-l-rose-700"
+        : "border-[#e7c98d] bg-[#fbf1dc] text-[#6d470e] border-l-marigold";
 
   return (
     <div className="fixed bottom-5 right-5 z-[60] w-[min(92vw,24rem)]">
-      <div className={cn("flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lift", tone)}>
+      <div
+        className={cn(
+          "flex items-start gap-3 rounded-r-md border border-l-4 px-4 py-3 text-sm shadow-lift",
+          tone,
+        )}
+      >
         <span className="mt-0.5">
           {toast.type === "success" ? (
             <CheckCircle2 className="h-4.5 w-4.5" />
@@ -344,10 +362,17 @@ export function Toast({ toast, onClose }) {
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{toast.title || (toast.type === "success" ? "Done" : "Something went wrong")}</p>
+          <p className="font-semibold">
+            {toast.title || (toast.type === "success" ? "Done" : "Something went wrong")}
+          </p>
           {toast.message ? <p className="mt-0.5 leading-5 opacity-90">{toast.message}</p> : null}
         </div>
-        <button type="button" onClick={onClose} className="rounded-md p-0.5 opacity-70 hover:opacity-100" aria-label="Dismiss">
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-sm p-0.5 opacity-70 hover:opacity-100"
+          aria-label="Dismiss"
+        >
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -356,7 +381,7 @@ export function Toast({ toast, onClose }) {
 }
 
 export function Skeleton({ className }) {
-  return <div className={cn("animate-pulse rounded-lg bg-slate-200/70", className)} />;
+  return <div className={cn("animate-pulse rounded-sm bg-sage/70", className)} />;
 }
 
 export function Spinner({ label = "Loading" }) {

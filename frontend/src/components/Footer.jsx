@@ -1,34 +1,54 @@
 import { Link } from "react-router-dom";
-import { Clock3, Mail, MapPin } from "lucide-react";
+import { ArrowUpRight, Mail, MapPin } from "lucide-react";
 import { Brand } from "./ui";
 
 export default function Footer() {
   return (
-    <footer className="border-t border-white/10 bg-ink text-white">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-[1.2fr_0.55fr_0.75fr]">
+    <footer className="relative overflow-hidden bg-pine-deep text-paper">
+      <div className="absolute inset-0 bg-contour-dark opacity-50" aria-hidden="true" />
+      <div className="relative mx-auto max-w-7xl px-4 pb-10 pt-16 sm:px-6 lg:px-8">
+        <div className="grid gap-12 border-b border-paper/15 pb-12 md:grid-cols-[1.25fr_0.6fr_0.8fr]">
           <div>
             <Brand dark />
-            <p className="mt-5 max-w-md text-sm leading-6 text-slate-400">
-              BizAssist AI is an AI-powered course advising and admissions automation assistant
-              built for prospective TechNova Academy students.
+            <p className="mt-6 max-w-md text-sm leading-7 text-paper/65">
+              A practical course guide for people building their next technical skill.
+              Codenixia AI answers from the verified catalog; the admissions team handles the
+              rest.
             </p>
-            <p className="mt-3 text-xs text-slate-500">
-              Fictional demo organization created for an educational assessment.
-            </p>
+            <Link
+              to="/chat"
+              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-marigold hover:text-[#f2c36f]"
+            >
+              Ask the guide
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
-              Navigation
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
-              <li><a className="transition hover:text-white" href="#about">About BizAssist AI</a></li>
-              <li><a className="transition hover:text-white" href="#courses">Courses &amp; services</a></li>
-              <li><a className="transition hover:text-white" href="#chatbot">AI assistant</a></li>
-              <li><a className="transition hover:text-white" href="#contact">Course inquiry</a></li>
+            <h3 className="font-display text-lg font-semibold text-paper">Explore</h3>
+            <ul className="mt-4 space-y-2.5 text-sm text-paper/60">
               <li>
-                <Link className="transition hover:text-white" to="/admin/login">
+                <Link className="hover:text-paper" to="/#about">
+                  About the guide
+                </Link>
+              </li>
+              <li>
+                <Link className="hover:text-paper" to="/#courses">
+                  Course catalog
+                </Link>
+              </li>
+              <li>
+                <Link className="hover:text-paper" to="/chat">
+                  Codenixia AI
+                </Link>
+              </li>
+              <li>
+                <Link className="hover:text-paper" to="/#contact">
+                  Course inquiry
+                </Link>
+              </li>
+              <li>
+                <Link className="hover:text-paper" to="/admin/login">
                   Admin dashboard
                 </Link>
               </li>
@@ -36,29 +56,28 @@ export default function Footer() {
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
-              Contact (fictional)
-            </h3>
-            <ul className="mt-4 space-y-3 text-sm text-slate-400">
+            <h3 className="font-display text-lg font-semibold text-paper">Admissions</h3>
+            <ul className="mt-4 space-y-3 text-sm text-paper/60">
               <li className="flex items-start gap-2.5">
-                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-marigold" />
                 admissions@technova-academy.example
               </li>
               <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-marigold" />
                 240 Innovation Way, Tech Park
               </li>
-              <li className="flex items-start gap-2.5">
-                <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
-                Advising hours: Mon–Fri, 9:00 AM – 6:00 PM
+              <li className="text-paper/45">
+                Coordinator: Likesh
+                <br />
+                Mon–Fri, 9:00 AM – 6:00 PM
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <span>© 2026 TechNova Academy. All rights reserved.</span>
-          <span>Built with React, Tailwind CSS, Flask, SQLite &amp; Google Gemini</span>
+        <div className="flex flex-col gap-3 pt-6 text-xs text-paper/40 sm:flex-row sm:items-center sm:justify-between">
+          <span>© 2026 Codenixia AI. All rights reserved.</span>
+          <span>Fictional demo organization · React, Tailwind, Flask, SQLite, Gemini</span>
         </div>
       </div>
     </footer>

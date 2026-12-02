@@ -3,32 +3,27 @@ import { BrainCircuit, Cloud, Code2, Globe2 } from "lucide-react";
 const visuals = {
   "Python Programming": {
     icon: Code2,
-    gradient: "from-brand-500 to-cyan-500",
-    soft: "bg-brand-50 text-brand-700",
+    accent: "border-brand-200 bg-brand-50 text-brand-700",
   },
   "Web Development": {
     icon: Globe2,
-    gradient: "from-violet-500 to-brand-500",
-    soft: "bg-violet-50 text-violet-700",
+    accent: "border-[#bdd6de] bg-[#e6f0f3] text-[#245262]",
   },
   "Artificial Intelligence & Machine Learning": {
     icon: BrainCircuit,
-    gradient: "from-fuchsia-500 to-violet-600",
-    soft: "bg-fuchsia-50 text-fuchsia-700",
+    accent: "border-[#e7c98d] bg-[#f8e8c8] text-marigold-dark",
   },
   "Cloud Computing": {
     icon: Cloud,
-    gradient: "from-cyan-500 to-teal-500",
-    soft: "bg-cyan-50 text-cyan-700",
+    accent: "border-[#c8d6e3] bg-[#e8eef4] text-[#3f5d7a]",
   },
 };
 
+const fallback = {
+  icon: Code2,
+  accent: "border-brand-200 bg-brand-50 text-brand-700",
+};
+
 export function courseVisual(name) {
-  return (
-    visuals[name] ?? {
-      icon: Code2,
-      gradient: "from-brand-500 to-cyan-500",
-      soft: "bg-brand-50 text-brand-700",
-    }
-  );
+  return visuals[name] ?? fallback;
 }

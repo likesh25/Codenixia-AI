@@ -1,8 +1,8 @@
 const fallbackBootstrap = {
   page: "landing",
   csrf_token: "",
-  brand_name: "TechNova Academy",
-  product_name: "BizAssist AI",
+  brand_name: "Codenixia AI",
+  product_name: "Codenixia AI",
   courses: [],
   admin: {
     authenticated: false,
