@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ bootstrap.csrf_token }}">
+  <meta name="description" content="BizAssist AI by TechNova Academy — grounded AI course advising, validated lead capture, and automated admissions notifications.">
+  <title>
+    {%- if bootstrap.page == 'dashboard' -%}
+      Admin Dashboard | {{ bootstrap.product_name }} – {{ bootstrap.brand_name }}
+    {%- elif bootstrap.page == 'login' -%}
+      Admin Sign In | {{ bootstrap.product_name }} – {{ bootstrap.brand_name }}
+    {%- else -%}
+      {{ bootstrap.product_name }} | {{ bootstrap.brand_name }}
+    {%- endif -%}
+  </title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  {% if spa_built %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='app/assets/app.css') }}">
+  {% endif %}
+  <style>
+    .nojs-shell { max-width: 72rem; margin: 0 auto; padding: 3rem 1.25rem; font-family: Inter, system-ui, sans-serif; color: #0f172a; }
+    .nojs-shell h1 { font-family: Sora, Inter, sans-serif; font-size: 2rem; letter-spacing: -0.03em; }
+    .nojs-shell h2 { font-family: Sora, Inter, sans-serif; font-size: 1.15rem; margin-top: 2rem; }
+    .nojs-shell ul { padding-left: 1.25rem; }
+    .nojs-card { border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.25rem; margin: 0.75rem 0; }
+    .nojs-muted { color: #475569; }
+    .build-notice { max-width: 46rem; margin: 4rem auto; padding: 1.5rem; border: 1px solid #fde68a; background: #fffbeb; border-radius: 0.75rem; font-family: Inter, system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <noscript>
+      <main class="nojs-shell">
+        {% if bootstrap.page == 'dashboard' %}
+          <h1>{{ bootstrap.brand_name }} · {{ bootstrap.product_name }} Admin</h1>
+          <p class="nojs-muted">JavaScript is disabled. A read-only snapshot of the dashboard is shown below.</p>
+
+          <h2>Summary</h2>
+          <div class="nojs-card">
+            <p>Total leads: <strong>{{ dashboard.metrics.total_leads }}</strong></p>
+            <p>Leads in the last 7 days: <strong>{{ dashboard.metrics.recent_leads_count }}</strong></p>
+            <p>Chat activity: <strong>{{ dashboard.metrics.total_chats_count }}</strong></p>
+            <p>Unsent email alerts: <strong>{{ dashboard.metrics.failed_emails_count }}</strong></p>
+            <p>SMTP configured: <strong>{{ 'Yes' if dashboard.smtp_configured else 'No' }}</strong></p>
+          </div>
+
+          <h2>Submitted Leads ({{ dashboard.leads|length }})</h2>
+          {% if dashboard.leads %}
+            {% for lead in dashboard.leads %}
+            <article class="nojs-card">
+              <h3>{{ lead.full_name }}</h3>
+              <p class="nojs-muted">{{ lead.email }} · {{ lead.phone }}</p>
+              <p><strong>{{ lead.interested_course }}</strong> · {{ lead.created_at }} · Email: {{ lead.email_status }}</p>
+              <p>{{ lead.message }}</p>
+            </article>
+            {% endfor %}
+          {% else %}
+            <p class="nojs-muted">No leads found matching the current filters.</p>
+          {% endif %}
+        {% elif bootstrap.page == 'login' %}
+          <h1>{{ bootstrap.brand_name }} · {{ bootstrap.product_name }} Admin</h1>
+          <p class="nojs-muted">JavaScript is required to sign in to the admin dashboard.</p>
+          {% if not admin_configured %}
+            <div class="nojs-card"><strong>Configuration required:</strong> set <code>ADMIN_PASSWORD</code> or <code>ADMIN_PASSWORD_HASH</code>.</div>
+          {% endif %}
+          {% if login_error %}<div class="nojs-card">{{ login_error }}</div>{% endif %}
+        {% else %}
+          <h1>{{ bootstrap.brand_name }} — {{ bootstrap.product_name }}</h1>
+          <p class="nojs-muted">Practical technology programs, guided by intelligent course advising.</p>
+
+          <h2>Academy Programs</h2>
+          {% for course in bootstrap.courses %}
+            <article class="nojs-card">
+              <h3>{{ course.name }} — {{ course.duration }}</h3>
+              <p class="nojs-muted">{{ course.level }}</p>
+              <p>{{ course.summary }}</p>
+              <ul>
+                {% for item in course.highlights %}<li>{{ item }}</li>{% endfor %}
+              </ul>
+            </article>
+          {% endfor %}
+
+          <h2>AI Course Assistant</h2>
+          <p class="nojs-muted">Enable JavaScript to chat with BizAssist AI and submit a course inquiry.</p>
+          <p>Contact (fictional): admissions@technova-academy.example</p>
+        {% endif %}
+      </main>
+    </noscript>
+
+    {% if not spa_built %}
+    <div class="build-notice">
+      <strong>Frontend assets are not built yet.</strong>
+      Run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code>, then reload this page.
+    </div>
+    {% endif %}
+  </div>
+
+  <script>
+    window.__BOOTSTRAP__ = {{ bootstrap|tojson }};
+  </script>
+  {% if spa_built %}
+  <script type="module" src="{{ url_for('static', filename='app/assets/app.js') }}"></script>
+  {% endif %}
+</body>
+</html>
