@@ -1,4 +1,4 @@
-"""Google Gemini AI chatbot service for TechNova Academy's BizAssist AI."""
+"""Google Gemini AI chatbot service for Codenixia AI's Codenixia AI."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ from typing import Any, Dict, List
 from google import genai
 from google.genai import types
 
-from config import COURSES, AppConfig
+from config import AppConfig
 
 logger = logging.getLogger(__name__)
 
 MAX_HISTORY_MESSAGES = 12
-COORDINATOR_NAME = "Amit"
+COORDINATOR_NAME = "Likesh"
 
 _UNAVAILABLE_TOPIC_KEYWORDS = (
     (
@@ -51,22 +51,23 @@ class ChatResult:
     error: str | None = None
 
 
-def build_system_prompt() -> str:
-    """Build the grounded system instruction from the canonical TechNova Academy catalog."""
+def build_system_prompt(courses: List[Dict[str, Any]] | None = None) -> str:
+    """Build the grounded system instruction from courses loaded from the database."""
+    courses = courses or []
     course_blocks: List[str] = []
-    for course in COURSES:
-        highlights = "; ".join(str(item) for item in course["highlights"])  # type: ignore[index]
+    for course in courses:
+        highlights = "; ".join(str(item) for item in course.get("highlights", []))
         course_blocks.append(
             f"- {course['name']} ({course['duration']} | {course['level']}): "
             f"{course['summary']} Key topics: {highlights}."
         )
-    catalog_text = "\n".join(course_blocks)
+    catalog_text = "\n".join(course_blocks) if course_blocks else "- No active courses are currently available."
 
     return (
-        "You are BizAssist AI, the official customer support and course advising assistant "
-        "for TechNova Academy.\n\n"
-        "About TechNova Academy:\n"
-        "- TechNova Academy is a technology education organization offering structured, "
+        "You are Codenixia AI, the official customer support and course advising assistant "
+        "for Codenixia AI.\n\n"
+        "About Codenixia AI:\n"
+        "- Codenixia AI is a technology education organization offering structured, "
         "project-oriented training programs.\n"
         "- Prospective students can ask course questions here and submit the Lead / Inquiry "
         "form on the website to receive tailored admissions guidance from the academy team.\n\n"
@@ -121,25 +122,24 @@ def _coordinator_sentence() -> str:
     )
 
 
-def build_fallback_reply(user_message: str) -> str:
+def build_fallback_reply(user_message: str, courses: List[Dict[str, Any]] | None = None) -> str:
     """Generate a useful, grounded reply even when the Gemini API is unavailable."""
+    courses = courses or []
     lowered = user_message.lower()
     matched_course = None
-    keyword_map = {
-        r"\bpython\b": "Python Programming",
-        r"\bweb\b": "Web Development",
-        r"\bhtml\b": "Web Development",
-        r"\bflask\b": "Web Development",
-        r"\bai\b": "Artificial Intelligence & Machine Learning",
-        r"\bmachine learning\b": "Artificial Intelligence & Machine Learning",
-        r"\bml\b": "Artificial Intelligence & Machine Learning",
-        r"\bcloud\b": "Cloud Computing",
-    }
-    for pattern, course_name in keyword_map.items():
-        if re.search(pattern, lowered):
-            matched_course = next((c for c in COURSES if c["name"] == course_name), None)
-            if matched_course:
-                break
+    for course in courses:
+        name = str(course.get("name", "")).strip()
+        if name and name.lower() in lowered:
+            matched_course = course
+            break
+        keywords = [
+            word
+            for word in re.split(r"[^a-z0-9&]+", name.lower())
+            if len(word) >= 3 and word != "course"
+        ]
+        if keywords and any(keyword in lowered for keyword in keywords):
+            matched_course = course
+            break
 
     unknown_detail = _unknown_detail_sentence(user_message)
 
@@ -166,12 +166,12 @@ def build_fallback_reply(user_message: str) -> str:
             f"{closing}"
         )
 
-    course_list = "; ".join(f"{c['name']} ({c['duration']})" for c in COURSES)
+    course_list = "; ".join(f"{c['name']} ({c['duration']})" for c in courses)
     opening = (
         f"{unknown_detail} I can still help with our available courses."
         if unknown_detail
         else (
-            "I don't have specific information about that in the TechNova Academy "
+            "I don't have specific information about that in the Codenixia AI "
             "catalog. I can still help with our available courses."
         )
     )
@@ -196,12 +196,14 @@ def generate_chat_reply(
     user_message: str,
     history: List[Dict[str, str]],
     config: AppConfig,
+    courses: List[Dict[str, Any]] | None = None,
 ) -> ChatResult:
     """Send conversation context and user prompt to Gemini via google-genai SDK."""
+    courses = courses or []
     if not _is_key_configured(config.gemini_api_key):
         logger.warning("GEMINI_API_KEY is not configured; returning fallback response.")
         return ChatResult(
-            reply=build_fallback_reply(user_message),
+            reply=build_fallback_reply(user_message, courses),
             used_fallback=True,
             model=config.gemini_model,
             error="GEMINI_API_KEY not configured",
@@ -228,7 +230,7 @@ def generate_chat_reply(
             model=config.gemini_model,
             contents=contents,
             config=types.GenerateContentConfig(
-                system_instruction=build_system_prompt(),
+                system_instruction=build_system_prompt(courses),
                 temperature=0.3,
                 max_output_tokens=600,
             ),
@@ -244,7 +246,7 @@ def generate_chat_reply(
     except Exception as exc:  # noqa: BLE001 - ensure resilient fallback on SDK/network/timeout error
         logger.exception("Gemini API request failed: %s", exc)
         return ChatResult(
-            reply=build_fallback_reply(user_message),
+            reply=build_fallback_reply(user_message, courses),
             used_fallback=True,
             model=config.gemini_model,
             error=str(exc),
