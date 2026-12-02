@@ -1,4 +1,4 @@
-"""Input validation and sanitization helpers for BizAssist AI."""
+"""Input validation and sanitization helpers for Codenixia AI."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def validate_chat_message(raw_message: object) -> Tuple[str, str | None]:
     if not message:
         return "", "Please enter a message before sending."
     if len(message) < 2:
-        return "", "Please enter a slightly longer question so BizAssist AI can help."
+        return "", "Please enter a slightly longer question so Codenixia AI can help."
     return message, None
 
 

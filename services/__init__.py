@@ -1,1 +1,1 @@
-"""Service layer package for BizAssist AI."""
+"""Service layer package for Codenixia AI."""
