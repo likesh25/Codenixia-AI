@@ -39,23 +39,25 @@ import { formatDateTime, initials, normalizeStatus } from "../lib/format";
 const defaultFilters = { q: "", course: "all", email_status: "all", sort: "newest" };
 
 const courseBarColors = [
-  "bg-brand-600",
-  "bg-violet-500",
-  "bg-fuchsia-500",
-  "bg-cyan-500",
-  "bg-emerald-500",
+  "bg-brand-700",
+  "bg-[#3f5d7a]",
+  "bg-marigold",
+  "bg-[#7d9c8a]",
+  "bg-[#9a7b4f]",
 ];
 
 function KpiCard({ label, value, hint, icon: Icon, tone }) {
   return (
-    <article className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+    <article className="border border-line bg-white p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-slate-500">{label}</p>
-          <p className="mt-2 font-display text-3xl font-bold tracking-[-0.04em] text-ink">{value}</p>
+          <p className="text-xs font-medium text-slate-500">{label}</p>
+          <p className="mt-2 font-display text-3xl font-semibold tracking-[-0.04em] text-ink">
+            {value}
+          </p>
         </div>
-        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1", tone)}>
-          <Icon className="h-5 w-5" />
+        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center border", tone)}>
+          <Icon className="h-4.5 w-4.5" />
         </span>
       </div>
       <p className="mt-3 text-[11px] leading-5 text-slate-500">{hint}</p>
@@ -82,14 +84,18 @@ function LeadDetail({ detail, loading, error, onRetry, retrying }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-line bg-mist p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border border-line bg-mist p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white shadow-sm">
+          <span className="flex h-11 w-11 items-center justify-center bg-brand-800 text-sm font-semibold text-paper">
             {initials(detail.full_name)}
           </span>
           <div>
-            <h3 className="text-base font-semibold text-ink">{detail.full_name}</h3>
-            <p className="mt-0.5 text-xs text-slate-500">Lead #{detail.id} · {formatDateTime(detail.created_at)}</p>
+            <h3 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+              {detail.full_name}
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Lead #{detail.id} · {formatDateTime(detail.created_at)}
+            </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge tone="blue">{detail.interested_course}</Badge>
               <StatusBadge status={status} />
@@ -105,28 +111,28 @@ function LeadDetail({ detail, loading, error, onRetry, retrying }) {
       </div>
 
       <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-line bg-white p-3.5">
-          <dt className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        <div className="border border-line bg-white p-3.5">
+          <dt className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400">
             <Mail className="h-3.5 w-3.5" /> Email
           </dt>
           <dd className="mt-1.5 break-all text-sm font-medium text-ink">
             <a className="hover:text-brand-700" href={`mailto:${detail.email}`}>{detail.email}</a>
           </dd>
         </div>
-        <div className="rounded-xl border border-line bg-white p-3.5">
-          <dt className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        <div className="border border-line bg-white p-3.5">
+          <dt className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400">
             <Phone className="h-3.5 w-3.5" /> Phone
           </dt>
           <dd className="mt-1.5 text-sm font-medium text-ink">
             <a className="hover:text-brand-700" href={`tel:${detail.phone}`}>{detail.phone}</a>
           </dd>
         </div>
-        <div className="rounded-xl border border-line bg-white p-3.5">
-          <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Submitted</dt>
+        <div className="border border-line bg-white p-3.5">
+          <dt className="text-[10px] font-semibold text-slate-400">Submitted</dt>
           <dd className="mt-1.5 text-sm font-medium text-ink">{formatDateTime(detail.created_at)}</dd>
         </div>
-        <div className="rounded-xl border border-line bg-white p-3.5">
-          <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Email notification</dt>
+        <div className="border border-line bg-white p-3.5">
+          <dt className="text-[10px] font-semibold text-slate-400">Email notification</dt>
           <dd className="mt-1.5 text-sm font-medium text-ink">
             {status === "sent" && detail.email_sent_at
               ? `Sent ${formatDateTime(detail.email_sent_at)}`
@@ -138,8 +144,8 @@ function LeadDetail({ detail, loading, error, onRetry, retrying }) {
       </dl>
 
       <div className="mt-5">
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Message</p>
-        <p className="mt-2 whitespace-pre-wrap rounded-xl border border-line bg-mist p-4 text-sm leading-6 text-slate-700">
+        <p className="text-[10px] font-semibold text-slate-400">Message</p>
+        <p className="mt-2 whitespace-pre-wrap border border-line border-l-2 border-l-marigold bg-mist p-4 text-sm leading-6 text-slate-700">
           {detail.message}
         </p>
       </div>
@@ -230,7 +236,7 @@ export default function AdminDashboardPage() {
   }, []);
 
   const currentUsername = data?.admin_username ?? config.admin?.username ?? "admin";
-  const smtpConfigured = data?.smtp_configured ?? true;
+  const emailConfigured = data?.email_configured ?? true;
 
   const kpis = useMemo(
     () => [
@@ -239,28 +245,28 @@ export default function AdminDashboardPage() {
         value: metrics?.total_leads ?? 0,
         hint: "All stored student inquiries",
         icon: Users,
-        tone: "bg-brand-50 text-brand-700 ring-brand-100",
+        tone: "border-brand-200 bg-brand-50 text-brand-700",
       },
       {
         label: "Recent leads (7d)",
         value: metrics?.recent_leads_count ?? 0,
         hint: "Submitted in the past seven days",
         icon: CalendarDays,
-        tone: "bg-violet-50 text-violet-700 ring-violet-100",
+        tone: "border-[#c8d6e3] bg-[#e8eef4] text-[#3f5d7a]",
       },
       {
         label: "Chat activity",
         value: metrics?.total_chats_count ?? 0,
         hint: `${metrics?.recent_chats_count ?? 0} exchange(s) in the last 24 hours`,
         icon: MessageSquareText,
-        tone: "bg-cyan-50 text-cyan-700 ring-cyan-100",
+        tone: "border-[#bdd6de] bg-[#e6f0f3] text-[#245262]",
       },
       {
         label: "Unsent email alerts",
         value: metrics?.failed_emails_count ?? 0,
-        hint: "Failed delivery or SMTP config pending",
+        hint: "Failed delivery or email config pending",
         icon: MailWarning,
-        tone: "bg-amber-50 text-amber-700 ring-amber-100",
+        tone: "border-[#e7c98d] bg-[#f8e8c8] text-marigold-dark",
       },
     ],
     [metrics],
@@ -329,33 +335,39 @@ export default function AdminDashboardPage() {
   async function handleLogout() {
     setLoggingOut(true);
     try {
+      // Refresh CSRF from the server session before posting logout.
+      try {
+        await api.adminSession();
+      } catch {
+        // If session check fails, still attempt logout and clear local admin state.
+      }
       await api.adminLogout();
     } catch (requestError) {
       if (requestError.status !== 401) {
         setToast({
           type: "error",
           title: "Sign-out issue",
-          message: requestError.message,
+          message: requestError.message || "Could not sign out.",
         });
-        setLoggingOut(false);
-        return;
       }
+    } finally {
+      updateAdmin({ authenticated: false, username: null });
+      navigate("/admin/login", { replace: true });
+      setLoggingOut(false);
     }
-    updateAdmin({ authenticated: false, username: "admin" });
-    navigate("/admin/login", { replace: true });
   }
 
   return (
     <div className="min-h-screen bg-mist">
-      <header className="sticky top-0 z-30 border-b border-line bg-white/92 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-xl">
         <div className="mx-auto flex h-[4.5rem] max-w-[1500px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/admin/dashboard" aria-label="Admin dashboard home">
-            <Brand subtitle="BizAssist Admin" />
+            <Brand subtitle="Admissions desk" />
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-2 rounded-xl border border-line bg-mist px-3 py-2 text-xs font-semibold text-slate-600 sm:inline-flex">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-[9px] font-bold text-white">
+            <span className="hidden items-center gap-2 border border-line bg-paper px-3 py-2 text-xs font-semibold text-slate-600 sm:inline-flex">
+              <span className="flex h-5 w-5 items-center justify-center bg-brand-800 text-[9px] font-semibold text-paper">
                 {initials(currentUsername)}
               </span>
               {currentUsername}
@@ -373,10 +385,13 @@ export default function AdminDashboardPage() {
       </header>
 
       <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-600">Operations console</p>
-            <h1 className="mt-1 font-display text-2xl font-bold tracking-[-0.035em] text-ink sm:text-3xl">
+            <p className="flex items-center gap-2.5 text-xs font-medium text-marigold-dark">
+              <span className="h-px w-6 bg-marigold" aria-hidden="true" />
+              Admissions desk
+            </p>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.035em] text-ink sm:text-4xl">
               Leads dashboard
             </h1>
             <p className="mt-1.5 text-sm text-slate-500">
@@ -389,17 +404,15 @@ export default function AdminDashboardPage() {
           </Button>
         </div>
 
-        {!smtpConfigured ? (
+        {!emailConfigured ? (
           <Alert
             tone="warning"
-            title="SMTP email automation is not configured"
+            title="Email automation is not configured"
             className="mt-5"
             icon={<AlertTriangle className="h-4.5 w-4.5" />}
           >
             Leads are captured and stored in SQLite, but email notifications cannot be sent until
-            valid <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">SMTP_HOST</code>,{" "}
-            <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">SMTP_USERNAME</code>,{" "}
-            <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">SMTP_PASSWORD</code>,{" "}
+            valid <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">RESEND_API_KEY</code>,{" "}
             <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">SENDER_EMAIL</code>, and{" "}
             <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">ADMIN_EMAIL</code> are set.
           </Alert>
@@ -431,17 +444,19 @@ export default function AdminDashboardPage() {
           ))}
         </div>
 
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <section className="min-w-0 rounded-2xl border border-line bg-white shadow-soft">
+        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <section className="min-w-0 border border-line bg-white">
             <div className="border-b border-line p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-base font-bold tracking-tight text-ink">Submitted leads</h2>
+                  <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+                    Submitted leads
+                  </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
                     Showing {leads.length} matching lead{leads.length === 1 ? "" : "s"}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-2.5 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-inset ring-line">
+                <span className="inline-flex items-center gap-1.5 border border-line bg-paper px-2.5 py-1 text-[10px] font-semibold text-slate-500">
                   <Database className="h-3 w-3" /> SQLite
                 </span>
               </div>
@@ -517,7 +532,7 @@ export default function AdminDashboardPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left">
                 <thead>
-                  <tr className="border-b border-line bg-mist/70 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                  <tr className="border-b border-line bg-mist/70 text-[10px] font-semibold text-slate-400">
                     <th className="px-4 py-3 sm:px-5">Name</th>
                     <th className="px-4 py-3">Contact</th>
                     <th className="px-4 py-3">Course</th>
@@ -539,10 +554,10 @@ export default function AdminDashboardPage() {
                   ) : leads.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-5 py-16 text-center">
-                        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                        <span className="mx-auto flex h-12 w-12 items-center justify-center border border-line bg-mist text-slate-400">
                           <Inbox className="h-6 w-6" />
                         </span>
-                        <p className="mt-3 text-sm font-semibold text-ink">No leads found</p>
+                        <p className="mt-3 font-display text-lg font-semibold text-ink">No leads found</p>
                         <p className="mt-1 text-xs text-slate-500">
                           Try adjusting your search or filters, or reset to view all inquiries.
                         </p>
@@ -558,7 +573,7 @@ export default function AdminDashboardPage() {
                         <tr key={lead.id} className="group transition hover:bg-brand-50/35">
                           <td className="whitespace-nowrap px-4 py-3 sm:px-5">
                             <div className="flex items-center gap-2.5">
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[10px] font-bold text-brand-700 ring-1 ring-brand-100">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-brand-50 text-[10px] font-semibold text-brand-700">
                                 {initials(lead.full_name)}
                               </span>
                               <div className="min-w-0">
@@ -610,10 +625,12 @@ export default function AdminDashboardPage() {
           </section>
 
           <aside className="space-y-5">
-            <section className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+            <section className="border border-line bg-white p-5">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-bold tracking-tight text-ink">Course-wise leads</h2>
-                <span className="text-[10px] font-semibold text-slate-400">Distribution</span>
+                <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+                  Course-wise leads
+                </h2>
+                <span className="text-[10px] font-medium text-slate-400">Distribution</span>
               </div>
               <div className="mt-5 space-y-4">
                 {(metrics?.course_breakdown ?? []).map((item, index) => (
@@ -622,9 +639,9 @@ export default function AdminDashboardPage() {
                       <span className="truncate font-medium text-slate-600">{item.name}</span>
                       <span className="shrink-0 text-slate-400">{item.count} · {item.percentage}%</span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-1.5 overflow-hidden bg-mist">
                       <div
-                        className={cn("h-full rounded-full transition-all duration-500", courseBarColors[index % courseBarColors.length])}
+                        className={cn("h-full transition-all duration-500", courseBarColors[index % courseBarColors.length])}
                         style={{ width: `${Math.max(item.percentage, item.count > 0 ? 4 : 0)}%` }}
                       />
                     </div>
@@ -633,17 +650,19 @@ export default function AdminDashboardPage() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+            <section className="border border-line bg-white p-5">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-bold tracking-tight text-ink">Recent AI chat activity</h2>
-                <span className="rounded-full border border-line bg-mist px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+                  Recent AI chat activity
+                </h2>
+                <span className="border border-line bg-mist px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                   {metrics?.total_chats_count ?? 0} total
                 </span>
               </div>
               <div className="mt-4 space-y-3">
                 {metrics?.recent_chats?.length ? (
                   metrics.recent_chats.map((chat) => (
-                    <article key={chat.id} className="rounded-xl border border-line bg-mist/60 p-3">
+                    <article key={chat.id} className="border border-line border-l-2 border-l-marigold bg-mist/60 p-3">
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <Badge tone={chat.status === "fallback" ? "amber" : "blue"} className="px-2 py-0.5 text-[9px]">
                           {chat.status}
@@ -662,7 +681,7 @@ export default function AdminDashboardPage() {
                     </article>
                   ))
                 ) : (
-                  <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center">
+                  <div className="border border-dashed border-line px-4 py-8 text-center">
                     <MessageSquareText className="mx-auto h-6 w-6 text-slate-300" />
                     <p className="mt-2 text-xs text-slate-500">No chatbot conversations recorded yet.</p>
                   </div>
@@ -670,12 +689,12 @@ export default function AdminDashboardPage() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 to-white p-5 shadow-soft">
-              <div className="flex items-center gap-2 text-brand-700">
+            <section className="border border-brand-800 bg-brand-800 p-5 text-paper">
+              <div className="flex items-center gap-2 text-marigold">
                 <ShieldCheck className="h-4 w-4" />
-                <h2 className="font-display text-sm font-bold tracking-tight">Protected workspace</h2>
+                <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">Protected workspace</h2>
               </div>
-              <p className="mt-2 text-[11px] leading-5 text-slate-600">
+              <p className="mt-2 text-[11px] leading-5 text-paper/65">
                 Session authentication, CSRF validation, and rate limiting protect every admin action.
                 Sign out when you are finished.
               </p>
