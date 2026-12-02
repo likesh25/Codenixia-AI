@@ -1,133 +1,128 @@
-import { ArrowRight, Clock3, MessageCircle, Sparkles, Zap } from "lucide-react";
-import { Badge, Button } from "../components/ui";
-import { courseVisual } from "../lib/courses";
+import { Link } from "react-router-dom";
+import { ArrowRight, ArrowUpRight, MessageCircle, Sparkles } from "lucide-react";
+import { Badge } from "../components/ui";
 
-const stats = [
-  { value: "4", label: "Career-focused programs" },
-  { value: "24/7", label: "AI course assistance" },
-  { value: "100%", label: "Validated lead capture" },
-  { value: "<15m", label: "Duplicate protection" },
+const facts = [
+  { label: "Programs", value: "4" },
+  { label: "Length", value: "8–12 weeks" },
+  { label: "Format", value: "Project-led" },
+  { label: "Support", value: "AI + human" },
 ];
 
-export default function Hero({ courses, onAsk, onExplore }) {
+export default function Hero({ courses }) {
   return (
-    <section id="top" className="relative overflow-hidden bg-ink pb-16 pt-28 text-white sm:pb-20 lg:pt-32">
-      <div className="pointer-events-none absolute inset-0 bg-grid-dark opacity-40" aria-hidden="true" />
+    <section id="top" className="relative overflow-hidden bg-pine text-paper">
+      <div className="absolute inset-0 bg-contour-dark opacity-70" aria-hidden="true" />
       <div
-        className="pointer-events-none absolute -left-32 top-10 h-96 w-96 rounded-full bg-brand-600/25 blur-[120px]"
+        className="pointer-events-none absolute -right-24 top-24 h-[26rem] w-[26rem] rounded-full border border-marigold/25"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -right-24 top-32 h-[28rem] w-[28rem] rounded-full bg-cyan-500/15 blur-[130px]"
+        className="pointer-events-none absolute -right-10 top-40 h-[18rem] w-[18rem] rounded-full border border-paper/10"
         aria-hidden="true"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-12 lg:grid-cols-[1.12fr_0.88fr] lg:gap-16">
-          <div className="animate-fade-up">
-            <Badge tone="blue" className="border border-brand-300/30 bg-brand-500/15 text-brand-200 ring-brand-300/20">
-              <Sparkles className="h-3.5 w-3.5" />
-              Powered by BizAssist AI · TechNova Academy
-            </Badge>
+      <div className="relative mx-auto grid max-w-7xl gap-14 px-4 pb-16 pt-32 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-20 lg:pb-20 lg:pt-40">
+        <div className="animate-fade-up">
+          <p className="flex items-center gap-3 text-sm font-medium text-marigold">
+            <Sparkles className="h-4 w-4" />
+            Codenixia AI · 2026 field guide
+          </p>
 
-            <h1 className="mt-6 max-w-3xl font-display text-4xl font-bold leading-[1.06] tracking-[-0.045em] sm:text-5xl lg:text-[3.65rem]">
-              Practical technology programs, guided by{" "}
-              <span className="text-gradient">intelligent course advising.</span>
-            </h1>
+          <h1 className="mt-7 max-w-2xl font-display text-[2.9rem] font-semibold leading-[0.97] tracking-[-0.035em] text-paper sm:text-6xl lg:text-[4.35rem]">
+            A field guide
+            <br />
+            to your next skill.
+          </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-7 text-slate-300 sm:text-lg sm:leading-8">
-              Explore hands-on programs in Python, Web Development, AI &amp; Machine Learning, and
-              Cloud Computing — with instant answers from <strong className="font-semibold text-white">BizAssist AI</strong>{" "}
-              and seamless admissions follow-up.
-            </p>
+          <p className="mt-7 max-w-xl text-base leading-7 text-paper/70 sm:text-lg sm:leading-8">
+            Practical technology programs, each built around guided projects. Use Codenixia
+            AI to compare the tracks, then talk to a real coordinator when you are ready.
+          </p>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button variant="light" size="lg" onClick={() => onAsk("Which course is best for a complete beginner?")}>
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <Link to="/chat">
+              <span className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-md border border-paper bg-paper px-6 text-sm font-semibold text-brand-900 transition hover:bg-white sm:w-auto">
                 <MessageCircle className="h-4 w-4" />
-                Ask BizAssist AI
-              </Button>
-              <Button variant="white" size="lg" onClick={onExplore}>
-                Explore Courses
+                Ask Codenixia
+              </span>
+            </Link>
+            <a href="#courses">
+              <span className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-md border border-paper/35 px-6 text-sm font-semibold text-paper transition hover:border-paper/70 hover:bg-paper/10 sm:w-auto">
+                Browse the catalog
                 <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Grounded in verified catalog data
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Zap className="h-3.5 w-3.5 text-amber-400" />
-                Instant admissions follow-up
-              </span>
-            </div>
+            </a>
           </div>
 
-          <div className="relative animate-fade-up [animation-delay:120ms]">
-            <div
-              className="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-brand-400/20 via-transparent to-cyan-400/10 blur-2xl"
-              aria-hidden="true"
-            />
-            <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.07] shadow-2xl backdrop-blur-xl">
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500/20 ring-1 ring-brand-300/30">
-                    <Sparkles className="h-4.5 w-4.5 text-brand-200" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-white">Academy Program Snapshot</p>
-                    <p className="text-[11px] text-slate-400">Structured learning tracks</p>
-                  </div>
+          <p className="mt-8 max-w-md text-sm leading-6 text-paper/50">
+            Not sure where to start? Tell the assistant what you want to build. It will answer
+            from the catalog and point you to Likesh for anything admissions-specific.
+          </p>
+        </div>
+
+        <div className="relative animate-fade-up [animation-delay:120ms]">
+          <div className="absolute -left-5 -top-5 hidden h-20 w-20 border border-marigold/40 lg:block" aria-hidden="true" />
+          <div className="relative border border-paper/25 bg-paper p-2 text-ink shadow-[10px_10px_0_rgba(10,36,27,0.28)] lg:rotate-[0.5deg]">
+            <div className="border border-line">
+              <div className="flex items-end justify-between gap-4 border-b border-line px-5 py-4">
+                <div>
+                  <p className="font-display text-xl font-semibold tracking-[-0.02em]">
+                    Program index
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">Full catalog, one guide</p>
                 </div>
-                <Badge tone="cyan" className="border border-cyan-300/20 bg-cyan-400/10 text-cyan-200 ring-cyan-300/20">
-                  {courses.length} Programs
-                </Badge>
+                <Badge tone="amber">2026</Badge>
               </div>
 
-              <div className="space-y-2 p-4">
-                {courses.map((course) => {
-                  const visual = courseVisual(course.name);
-                  const Icon = visual.icon;
-                  return (
-                    <div
-                      key={course.name}
-                      className="group flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.045] px-3 py-2.5 transition hover:border-white/15 hover:bg-white/[0.08]"
+              <ol>
+                {courses.map((course, index) => (
+                  <li key={course.name} className="border-b border-line last:border-b-0">
+                    <a
+                      href="#courses"
+                      className="group flex items-start gap-4 px-5 py-4 transition hover:bg-mist/70"
                     >
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${visual.gradient} text-white shadow-sm`}>
-                        <Icon className="h-4 w-4" />
+                      <span className="mt-1 w-7 shrink-0 font-display text-lg font-semibold text-marigold-dark">
+                        {String(index + 1).padStart(2, "0")}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-semibold text-white/95">
+                        <span className="block font-display text-[17px] font-semibold leading-snug tracking-[-0.01em]">
                           {course.name}
                         </span>
-                        <span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
-                          <Clock3 className="h-3 w-3" />
-                          {course.duration} · {course.level}
+                        <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                          <span>{course.duration}</span>
+                          <span>{course.level}</span>
                         </span>
                       </span>
-                      <span className="text-[10px] font-semibold text-brand-300">View</span>
-                    </div>
-                  );
-                })}
-              </div>
+                      <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-brand-800" />
+                    </a>
+                  </li>
+                ))}
+              </ol>
 
-              <div className="flex items-center gap-2 border-t border-white/10 bg-white/[0.03] px-5 py-3.5 text-[11px] text-slate-400">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                </span>
-                AI assistant online · Automated admissions notifications
+              <div className="flex items-center justify-between gap-3 bg-brand-800 px-5 py-3.5 text-paper">
+                <span className="text-xs text-paper/75">Need a recommendation?</span>
+                <Link
+                  to="/chat"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-marigold hover:text-[#f2c36f]"
+                >
+                  Ask the guide
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <dl className="mt-14 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:mt-16 lg:grid-cols-4">
-          {stats.map((stat) => (
-            <div key={stat.label} className="bg-ink/85 px-5 py-4 backdrop-blur">
-              <dt className="text-[11px] text-slate-400">{stat.label}</dt>
-              <dd className="mt-1 font-display text-2xl font-bold tracking-tight text-white">{stat.value}</dd>
+      <div className="relative border-t border-paper/15">
+        <dl className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-paper/15 px-4 sm:px-6 lg:grid-cols-4 lg:px-8">
+          {facts.map((fact) => (
+            <div key={fact.label} className="px-2 py-5 first:pl-0 sm:px-6">
+              <dt className="text-[11px] font-medium text-paper/45">{fact.label}</dt>
+              <dd className="mt-1 font-display text-xl font-semibold tracking-[-0.02em] text-paper">
+                {fact.value}
+              </dd>
             </div>
           ))}
         </dl>

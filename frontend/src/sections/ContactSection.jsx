@@ -7,7 +7,6 @@ import {
   MessageSquareText,
   Phone,
   ShieldCheck,
-  Sparkles,
   UserRound,
 } from "lucide-react";
 import { Alert, Button, Field, Input, SectionHeading, Select, Textarea } from "../components/ui";
@@ -45,18 +44,18 @@ function validate(payload) {
 const assurances = [
   {
     icon: CheckCircle2,
-    title: "Structured course guidance",
-    description: "Receive program details tailored to your background and learning goals.",
+    title: "A real reply from admissions",
+    description: "Your note reaches the team with the program you selected already attached.",
   },
   {
     icon: ShieldCheck,
-    title: "Protected lead processing",
-    description: "Validated submissions are stored securely and trigger immediate team alerts.",
+    title: "Kept private and on record",
+    description: "Validated details are stored securely so nothing gets lost between shifts.",
   },
   {
     icon: Mail,
-    title: "Fast admissions follow-up",
-    description: "Our team receives an automated notification with your inquiry details.",
+    title: "Coordinator follow-up",
+    description: "Likesh handles fee, schedule, and enrolment questions directly.",
   },
 ];
 
@@ -134,60 +133,59 @@ export default function ContactSection({ courses, selectedCourse, onSelectedCour
   }
 
   return (
-    <section id="contact" className="relative bg-mist py-20 sm:py-24">
+    <section id="contact" className="relative bg-paper py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid items-start gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
+        <div className="grid items-start gap-12 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
           <div className="lg:sticky lg:top-28">
             <SectionHeading
-              align="left"
-              eyebrow="Admissions & lead capture"
-              title="Connect with TechNova Academy"
-              description="Ready to take the next step or want an admissions advisor to reach out? Share your details and preferred program. Your inquiry is saved securely and routed to our team."
+              eyebrow="Admissions"
+              title="Send one note."
+              description="Tell us which program you are considering and what you want to know. A coordinator reads every inquiry and replies with the specifics — no forms inside forms, no sales script."
             />
 
-            <div className="mt-8 space-y-4">
+            <ul className="mt-9 divide-y divide-line border-y border-line">
               {assurances.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <div key={item.title} className="flex items-start gap-3.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-700 ring-1 ring-line shadow-sm">
-                      <Icon className="h-4.5 w-4.5" />
+                  <li key={item.title} className="flex items-start gap-3.5 py-4">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-line bg-paper text-brand-700">
+                      <Icon className="h-4 w-4" />
                     </span>
                     <div>
                       <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
-                      <p className="mt-0.5 text-xs leading-5 text-slate-500">{item.description}</p>
+                      <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                        {item.description}
+                      </p>
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
 
-            <div className="mt-8 flex items-center gap-3 rounded-xl border border-line bg-white p-4 shadow-sm">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-cyan-500 text-white shadow-sm">
-                <Sparkles className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-xs font-semibold text-ink">AI + human admissions support</p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Instant answers, followed by a personal admissions response.
-                </p>
-              </div>
-            </div>
+            <p className="mt-6 text-xs leading-6 text-slate-500">
+              Prefer to read first? The{" "}
+              <a href="#courses" className="font-semibold text-brand-800 underline decoration-marigold decoration-2 underline-offset-2">
+                catalog above
+              </a>{" "}
+              lists every program, and Codenixia AI can answer curriculum questions instantly.
+            </p>
           </div>
 
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-lift sm:p-7">
-            <div className="flex items-center justify-between gap-3">
+          <div className="border border-line bg-white shadow-[7px_7px_0_rgba(18,59,46,0.09)]">
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-mist/70 px-5 py-4 sm:px-6">
               <div>
-                <h3 className="font-display text-lg font-bold tracking-tight text-ink">Course inquiry form</h3>
-                <p className="mt-1 text-xs text-slate-500">All fields marked with * are required.</p>
+                <h3 className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">
+                  Course inquiry
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">Fields marked * are required.</p>
               </div>
-              <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 sm:inline-flex">
+              <span className="hidden items-center gap-1.5 border border-brand-200 bg-brand-50 px-2.5 py-1 text-[10px] font-semibold text-brand-800 sm:inline-flex">
                 <ShieldCheck className="h-3 w-3" />
                 Secure
               </span>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-6" noValidate>
+            <form onSubmit={handleSubmit} className="p-5 sm:p-6" noValidate>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Full name" htmlFor="full_name" error={errors.full_name} required>
                   <div className="relative">
@@ -242,7 +240,12 @@ export default function ContactSection({ courses, selectedCourse, onSelectedCour
                   </div>
                 </Field>
 
-                <Field label="Interested course" htmlFor="interested_course" error={errors.interested_course} required>
+                <Field
+                  label="Interested course"
+                  htmlFor="interested_course"
+                  error={errors.interested_course}
+                  required
+                >
                   <div className="relative">
                     <Select
                       id="interested_course"
@@ -294,7 +297,7 @@ export default function ContactSection({ courses, selectedCourse, onSelectedCour
               ) : null}
 
               <p className="mt-4 text-center text-[11px] leading-5 text-slate-400">
-                By submitting, you agree that TechNova Academy may contact you about the selected
+                By submitting, you agree that Codenixia AI may contact you about the selected
                 program. This is a fictional demo environment.
               </p>
             </form>
