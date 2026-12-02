@@ -1,4 +1,4 @@
-"""Flask application entrypoint and route definitions for BizAssist AI."""
+"""Flask application entrypoint and route definitions for Codenixia AI."""
 
 from __future__ import annotations
 
@@ -21,17 +21,20 @@ from flask import (
     session,
     url_for,
 )
+from flask_cors import CORS
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash
 
-from config import COURSES, COURSE_NAMES, AppConfig
+from config import AppConfig
 from database.db import (
+    check_database,
     create_lead,
     find_recent_duplicate_lead,
-    get_connection,
     get_dashboard_metrics,
     get_lead_by_id,
     init_db,
+    list_course_names,
+    list_courses,
     log_chat_activity,
     query_leads,
     update_lead_email_status,
@@ -44,8 +47,8 @@ from services.validation import validate_chat_message, validate_lead_payload
 
 F = TypeVar("F", bound=Callable[..., Any])
 
-BRAND_NAME = "TechNova Academy"
-PRODUCT_NAME = "BizAssist AI"
+BRAND_NAME = "Codenixia AI"
+PRODUCT_NAME = "Codenixia AI"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,17 +65,40 @@ def _client_ip() -> str:
 
 
 def create_app(config: AppConfig | None = None) -> Flask:
-    """Create and configure the BizAssist AI Flask application."""
+    """Create and configure the Codenixia AI Flask application."""
     app_config = config or AppConfig.from_env()
 
     app = Flask(__name__)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
     app.config["SECRET_KEY"] = app_config.secret_key
     app.config["SESSION_COOKIE_HTTPONLY"] = True
-    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-    app.config["SESSION_COOKIE_SECURE"] = app_config.session_cookie_secure
+    app.config["SESSION_COOKIE_SAMESITE"] = "None" if app_config.cross_site_cookies else "Lax"
+    if app_config.cross_site_cookies:
+        # SameSite=None cookies are only accepted by browsers when marked Secure.
+        app.config["SESSION_COOKIE_SECURE"] = True
+    else:
+        app.config["SESSION_COOKIE_SECURE"] = app_config.session_cookie_secure
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
     app.config["APP_CONFIG"] = app_config
+
+    if app_config.frontend_origins:
+        CORS(
+            app,
+            resources={r"/*": {"origins": app_config.frontend_origins}},
+            supports_credentials=True,
+            allow_headers=["Content-Type", "X-CSRF-Token", "X-Requested-With", "Accept"],
+            methods=["GET", "POST", "OPTIONS"],
+            max_age=600,
+        )
+
+        frontend_base = app_config.frontend_origins[0]
+        spa_paths = {"/", "/chat", "/admin", "/admin/login", "/admin/dashboard"}
+
+        @app.before_request
+        def redirect_browser_navigation_to_frontend():
+            if request.method == "GET" and request.path in spa_paths:
+                target = f"{frontend_base}{request.full_path.rstrip('?')}"
+                return redirect(target, code=302)
 
     if app_config.secret_key_is_ephemeral:
         logger.warning(
@@ -80,7 +106,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
             "Set SECRET_KEY in environment variables for production."
         )
 
-    init_db(app_config.database_path)
+    init_db(app_config.database_target, schema_target=app_config.schema_target)
     rate_limiter = SlidingWindowRateLimiter()
     app.extensions["rate_limiter"] = rate_limiter
 
@@ -123,7 +149,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
             "csrf_token": get_csrf_token(),
             "brand_name": BRAND_NAME,
             "product_name": PRODUCT_NAME,
-            "courses": COURSES,
+            "courses": list_courses(app_config.database_target),
             "admin": admin_state(),
         }
         payload.update(extra)
@@ -155,13 +181,13 @@ def create_app(config: AppConfig | None = None) -> Flask:
 
     def dashboard_payload(search: str, course: str, email_status: str, sort: str) -> Dict[str, Any]:
         leads = query_leads(
-            app_config.database_path,
+            app_config.database_target,
             search=search,
             course=course,
             email_status=email_status,
             sort=sort,
         )
-        metrics = get_dashboard_metrics(app_config.database_path, COURSE_NAMES)
+        metrics = get_dashboard_metrics(app_config.database_target, list_course_names(app_config.database_target))
         return {
             "leads": leads,
             "metrics": metrics,
@@ -171,7 +197,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
                 "email_status": email_status,
                 "sort": sort,
             },
-            "smtp_configured": app_config.smtp_configured,
+            "email_configured": app_config.email_configured,
             "admin_username": session.get("admin_username", app_config.admin_username),
         }
 
@@ -179,8 +205,8 @@ def create_app(config: AppConfig | None = None) -> Flask:
     def inject_globals() -> Dict[str, Any]:
         return {
             "csrf_token": get_csrf_token(),
-            "courses": COURSES,
-            "course_names": COURSE_NAMES,
+            "courses": list_courses(app_config.database_target),
+            "course_names": list_course_names(app_config.database_target),
             "brand_name": BRAND_NAME,
             "product_name": PRODUCT_NAME,
         }
@@ -211,6 +237,11 @@ def create_app(config: AppConfig | None = None) -> Flask:
     def index():
         return render_spa("landing")
 
+    @app.get("/chat", strict_slashes=False)
+    def chat_page():
+        """Serve the standalone Codenixia chat workspace."""
+        return render_spa("landing")
+
     @app.get("/api/config")
     def api_config():
         """Public bootstrap data used by the React client in development and SPA mode."""
@@ -220,7 +251,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
                 "csrf_token": get_csrf_token(),
                 "brand_name": BRAND_NAME,
                 "product_name": PRODUCT_NAME,
-                "courses": COURSES,
+                "courses": list_courses(app_config.database_target),
                 "admin": admin_state(),
             }
         ), 200
@@ -228,8 +259,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
     @app.get("/health")
     def health():
         try:
-            with get_connection(app_config.database_path) as conn:
-                conn.execute("SELECT 1").fetchone()
+            check_database(app_config.database_target)
             return jsonify({"status": "ok", "database": "connected"}), 200
         except Exception:  # noqa: BLE001
             return jsonify({"status": "error", "database": "unavailable"}), 500
@@ -264,6 +294,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
             user_message=user_message,
             history=history,
             config=app_config,
+            courses=list_courses(app_config.database_target),
         )
 
         history.append({"role": "user", "text": user_message})
@@ -271,7 +302,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
         session["chat_history"] = history[-MAX_HISTORY_MESSAGES:]
 
         log_chat_activity(
-            app_config.database_path,
+            app_config.database_target,
             session_id=chat_session_id,
             user_message=user_message,
             assistant_response=result.reply,
@@ -311,7 +342,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
         if not isinstance(raw_payload, dict):
             return jsonify({"ok": False, "message": "Invalid lead submission payload."}), 400
 
-        cleaned, errors = validate_lead_payload(raw_payload, COURSE_NAMES)
+        cleaned, errors = validate_lead_payload(raw_payload, list_course_names(app_config.database_target))
         if errors:
             return jsonify(
                 {
@@ -322,7 +353,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
             ), 400
 
         duplicate = find_recent_duplicate_lead(
-            app_config.database_path,
+            app_config.database_target,
             cleaned["email"],
             cleaned["interested_course"],
             window_minutes=15,
@@ -339,7 +370,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
             ), 409
 
         lead = create_lead(
-            app_config.database_path,
+            app_config.database_target,
             full_name=cleaned["full_name"],
             email=cleaned["email"],
             phone=cleaned["phone"],
@@ -349,7 +380,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
 
         email_result = send_lead_notification(lead, app_config)
         update_lead_email_status(
-            app_config.database_path,
+            app_config.database_target,
             int(lead["id"]),
             email_status=email_result.status,
             email_error=email_result.error,
@@ -506,7 +537,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
     @admin_required
     def admin_api_leads():
         leads = query_leads(
-            app_config.database_path,
+            app_config.database_target,
             search=(request.args.get("q") or "").strip(),
             course=(request.args.get("course") or "all").strip(),
             email_status=(request.args.get("email_status") or "all").strip(),
@@ -517,7 +548,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
     @app.get("/admin/api/leads/<int:lead_id>")
     @admin_required
     def admin_api_lead_detail(lead_id: int):
-        lead = get_lead_by_id(app_config.database_path, lead_id)
+        lead = get_lead_by_id(app_config.database_target, lead_id)
         if not lead:
             return jsonify({"ok": False, "message": "Lead not found."}), 404
         return jsonify({"ok": True, "lead": lead}), 200
@@ -528,13 +559,13 @@ def create_app(config: AppConfig | None = None) -> Flask:
         if not verify_csrf():
             return jsonify({"ok": False, "message": "Invalid security token."}), 403
 
-        lead = get_lead_by_id(app_config.database_path, lead_id)
+        lead = get_lead_by_id(app_config.database_target, lead_id)
         if not lead:
             return jsonify({"ok": False, "message": "Lead not found."}), 404
 
         email_result = send_lead_notification(lead, app_config)
         updated = update_lead_email_status(
-            app_config.database_path,
+            app_config.database_target,
             lead_id,
             email_status=email_result.status,
             email_error=email_result.error,
