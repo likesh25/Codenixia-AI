@@ -6,14 +6,9 @@ const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
   const [config, setConfig] = useState(bootstrap);
-  const [ready, setReady] = useState(Boolean(bootstrap.courses?.length));
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (bootstrap.courses?.length) {
-      setReady(true);
-      return;
-    }
-
     let active = true;
     api
       .config()

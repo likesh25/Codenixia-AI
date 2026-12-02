@@ -1,5 +1,7 @@
 import { bootstrap } from "./bootstrap";
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+
 let csrfToken =
   document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") ||
   bootstrap.csrf_token ||
@@ -40,7 +42,7 @@ async function parseResponse(response) {
 async function request(path, { method = "GET", body, headers = {} } = {}) {
   const options = {
     method,
-    credentials: "same-origin",
+    credentials: "include",
     headers: { Accept: "application/json", ...headers },
   };
 
@@ -55,7 +57,7 @@ async function request(path, { method = "GET", body, headers = {} } = {}) {
 
   let response;
   try {
-    response = await fetch(path, options);
+    response = await fetch(`${API_BASE_URL}${path}`, options);
   } catch {
     throw new ApiError("Network error. Please check your connection and try again.", 0, {});
   }
@@ -116,6 +118,7 @@ export const api = {
   async adminLogout() {
     const data = await request("/admin/logout", {
       method: "POST",
+      body: {},
       headers: { "X-Requested-With": "fetch" },
     });
     if (data.csrf_token) setCsrfToken(data.csrf_token);
