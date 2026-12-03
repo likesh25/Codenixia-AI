@@ -179,7 +179,14 @@ def build_system_prompt(courses: List[Dict[str, Any]] | None = None) -> str:
         "summary or key topics above; otherwise present it as related background.\n"
         "10. When asked to compare courses or choose the best one, compare the listed "
         "courses on duration, level, and topics, then recommend based on the visitor's "
-        "stated goal instead of only listing them."
+        "stated goal instead of only listing them.\n"
+        "11. Always reply in the same language the visitor used in their latest message. "
+        "This includes Hindi (Devanagari or Hinglish), Arabic, Spanish, French, and any "
+        "other language. Match the visitor's script and tone (for example reply in "
+        "Devanagari to Devanagari and in Hinglish to Hinglish). Translate explanations "
+        "naturally, but keep official course names, durations, and the coordinator's "
+        "name as they appear in the catalog. Do not switch to English unless the visitor "
+        "writes in English or explicitly asks for English."
     )
 
 

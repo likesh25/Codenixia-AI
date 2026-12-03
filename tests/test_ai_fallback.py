@@ -80,3 +80,14 @@ def test_system_prompt_grounds_tool_topics_and_comparisons():
     assert "compare courses" in prompt
     for course in COURSES:
         assert course["name"] in prompt
+
+
+def test_system_prompt_requires_same_language_reply():
+    prompt = build_system_prompt(COURSES)
+
+    assert "same language" in prompt
+    assert "Hindi" in prompt
+    assert "Hinglish" in prompt
+
+
+
