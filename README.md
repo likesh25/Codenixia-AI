@@ -1,6 +1,6 @@
 # Codenixia AI – AI-Powered Business & Course Automation Assistant
 
-**Codenixia AI** is a full-stack web application built for **Codenixia AI** (fictional educational organization) as part of the Codenixia Round-1 AI/LLM/Automation Internship Practical Assessment. It unifies a responsive **React + Tailwind CSS** SaaS frontend, a Google Gemini-powered course advisory chatbot, a validated lead capture pipeline backed by Neon Postgres (SQLite for local development), automated Resend HTTP API email notifications, and a password-protected admin dashboard.
+**Codenixia AI** is a full-stack web application built for **Codenixia AI** (fictional educational organization) as part of the Codenixia Round-1 AI/LLM/Automation Internship Practical Assessment. It unifies a responsive **React + Tailwind CSS** SaaS frontend, a Google Gemini-powered course advisory chatbot, a validated lead capture pipeline backed by Neon Postgres, automated Resend HTTP API email notifications, and a password-protected admin dashboard.
 
 ---
 
@@ -24,7 +24,7 @@ Educational institutions and training academies often face:
 
 - Deliver a responsive, modern SaaS web interface for **Codenixia AI**.
 - Integrate a server-side **Google Gemini** chatbot grounded strictly in verified academy course data.
-- Capture, validate, deduplicate, and persist student leads in **Postgres** (Neon) or **SQLite** locally.
+- Capture, validate, deduplicate, and persist student leads in **Neon Postgres** (the only supported database).
 - Automate administrator email alerts via the **Resend HTTP API** without losing leads if email delivery fails.
 - Provide a secure, password-protected **Admin Dashboard** with analytics, search, filtering, sorting, and email retry controls.
 - Prepare the codebase for GitHub version control and a split **Render** deployment (static frontend + API) with **Neon Postgres**.
@@ -65,7 +65,7 @@ Educational institutions and training academies often face:
 | **Backend** | Python 3, Flask 3 |
 | **Frontend** | React 19, React Router 7, Tailwind CSS 4, Vite |
 | **AI Integration** | Google Gemini API (`google-genai` SDK) |
-| **Database** | Neon Postgres in production, SQLite for local/tests (SQLAlchemy Core) |
+| **Database** | Neon Postgres (SQLAlchemy Core + psycopg 3) |
 | **Automation** | Resend HTTP API via Python `urllib` & `email.message.EmailMessage` |
 | **Security** | Werkzeug password hashing, session CSRF tokens, sliding-window rate limiter, `ProxyFix` |
 | **Testing** | `pytest` (unit + integration tests with mocked Gemini/Resend) |
@@ -112,7 +112,7 @@ The system separates responsibilities into four clean layers:
 ├── README.md                  # Full project documentation
 ├── database/
 │   ├── __init__.py
-│   └── db.py                  # SQLAlchemy schema, CRUD & dashboard metrics (Neon/SQLite)
+│   └── db.py                  # SQLAlchemy schema, CRUD & dashboard metrics (Neon Postgres)
 ├── services/
 │   ├── __init__.py
 │   ├── ai_service.py          # Google Gemini API client, system prompt & fallback logic
@@ -193,9 +193,10 @@ Supported environment variables:
 | --- | --- | --- |
 | `SECRET_KEY` | Flask session & CSRF signing secret | Long random hex string |
 | `SESSION_COOKIE_SECURE` | Set `true` behind HTTPS in production | `false` (local) / `true` (Render) |
-| `DATABASE_URL` | Neon pooled Postgres connection string for app traffic | `postgresql://user:pass@...-pooler.neon.tech/neondb?sslmode=require` |
+| `DATABASE_URL` | **Required.** Neon pooled Postgres connection string for app traffic | `postgresql://user:pass@...-pooler.neon.tech/neondb?sslmode=require` |
 | `DATABASE_URL_UNPOOLED` | Neon direct connection string for schema creation | `postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require` |
-| `DATABASE_PATH` | SQLite file path used only when `DATABASE_URL` is empty | `instance/bizassist.db` |
+| `TEST_DATABASE_URL` | Separate Neon branch used by `pytest` (never production) | `postgresql://user:pass@...-pooler.neon.tech/neondb?sslmode=require` |
+| `TEST_DATABASE_URL_UNPOOLED` | Direct URL for the test branch schema setup | Same branch, non-pooled URL |
 | `FRONTEND_ORIGINS` | Comma-separated allowed browser origins for CORS | e.g. `https://bizassist-ai-frontend.onrender.com` |
 | `CROSS_SITE_COOKIES` | Use `SameSite=None; Secure` cookies for a split frontend/API deployment | `false` (local) / `true` (split Render) |
 | `GEMINI_API_KEY` | Google Gemini API key | Required for live AI responses |
@@ -229,17 +230,16 @@ Supported environment variables:
 3. For quick testing, set `SENDER_EMAIL=onboarding@resend.dev` — Resend only delivers this test sender to the email address on your Resend account.
 4. For production, verify your domain in Resend and set `SENDER_EMAIL` to an address on that domain (e.g., `noreply@yourdomain.com`).
 5. Set `ADMIN_EMAIL` to the inbox that should receive new lead notifications.
-6. If the API key or addresses are missing (or placeholder values remain), leads are still stored in SQLite with `email_status='not_configured'`, a warning is shown, and no false delivery confirmation is reported.
+6. If the API key or addresses are missing (or placeholder values remain), leads are still stored in Neon with `email_status='not_configured'`, a warning is shown, and no false delivery confirmation is reported.
 
 ---
 
 ## 13. Database Setup
 
-No manual migration command is required. On application startup, `init_db()` uses SQLAlchemy to create the tables and indexes if absent. The target is chosen automatically:
-- If `DATABASE_URL` is set (production), it connects to **Neon Postgres**.
-- Otherwise it uses the SQLite file at `DATABASE_PATH` for local development/tests.
+No manual migration command is required. On application startup, `init_db()` uses SQLAlchemy to create the tables and indexes if absent. **Neon Postgres is the only supported database**; `DATABASE_URL` is required and the app refuses to start without it. `DATABASE_URL_UNPOOLED` is used for schema DDL when provided.
 
 Tables:
+- **`courses`**: `id`, `name`, `duration`, `level`, `summary`, `highlights_json`, `is_active`, `sort_order`, `created_at`, `updated_at` (managed from the admin dashboard)
 - **`leads`**: `id`, `full_name`, `email`, `phone`, `interested_course`, `message`, `email_status`, `email_error`, `email_sent_at`, `created_at`
 - **`chat_activity`**: `id`, `session_id`, `user_message`, `assistant_response`, `status`, `created_at`
 
@@ -251,7 +251,7 @@ All queries use SQLAlchemy parameter binding (never string-interpolated user inp
 
 For production, React and Flask are served by the same Render Web Service on one origin. Local development still uses two terminals.
 
-Terminal 1 — Flask API server (SQLite via `DATABASE_PATH`):
+Terminal 1 — Flask API server (connects to Neon via `DATABASE_URL`):
 
 ```bash
 python app.py
@@ -305,6 +305,8 @@ Run the automated test suite with `pytest`:
 ```bash
 pytest -v
 ```
+
+Tests run against a **dedicated Neon test branch**, not SQLite and not production. Set `TEST_DATABASE_URL` (pooled) and `TEST_DATABASE_URL_UNPOOLED` (direct) in `.env` before running. Each test drops and recreates the schema on that branch.
 
 **What is covered by the test suite:**
 - Input validation, sanitization, and database CRUD/persistence across re-initialization.

@@ -77,7 +77,7 @@ export default function Footer() {
 
         <div className="flex flex-col gap-3 pt-6 text-xs text-paper/40 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 Codenixia AI. All rights reserved.</span>
-          <span>Fictional demo organization · React, Tailwind, Flask, SQLite, Gemini</span>
+          <span>Fictional demo organization · React, Tailwind, Flask, Neon, Gemini</span>
         </div>
       </div>
     </footer>

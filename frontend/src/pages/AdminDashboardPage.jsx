@@ -412,7 +412,7 @@ export default function AdminDashboardPage() {
             className="mt-5"
             icon={<AlertTriangle className="h-4.5 w-4.5" />}
           >
-            Leads are captured and stored in SQLite, but email notifications cannot be sent until
+            Leads are captured and stored in Neon Postgres, but email notifications cannot be sent until
             valid <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">RESEND_API_KEY</code>,{" "}
             <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">SENDER_EMAIL</code>, and{" "}
             <code className="rounded bg-amber-100 px-1 py-0.5 text-[11px]">ADMIN_EMAIL</code> are set.
@@ -467,7 +467,7 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 border border-line bg-paper px-2.5 py-1 text-[10px] font-semibold text-slate-500">
-                  <Database className="h-3 w-3" /> SQLite
+                  <Database className="h-3 w-3" /> Neon Postgres
                 </span>
               </div>
 

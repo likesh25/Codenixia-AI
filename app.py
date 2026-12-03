@@ -82,6 +82,11 @@ def _client_ip() -> str:
 def create_app(config: AppConfig | None = None) -> Flask:
     """Create and configure the Codenixia AI Flask application."""
     app_config = config or AppConfig.from_env()
+    if not app_config.database_url:
+        raise RuntimeError(
+            "DATABASE_URL is required. Set it to your Neon Postgres connection "
+            "string; SQLite is no longer supported."
+        )
 
     app = Flask(__name__)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
@@ -102,7 +107,7 @@ def create_app(config: AppConfig | None = None) -> Flask:
             resources={r"/*": {"origins": app_config.frontend_origins}},
             supports_credentials=True,
             allow_headers=["Content-Type", "X-CSRF-Token", "X-Requested-With", "Accept"],
-            methods=["GET", "POST", "OPTIONS"],
+            methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             max_age=600,
         )
 

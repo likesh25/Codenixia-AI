@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from database.seeds import SEED_COURSES
 from config import AppConfig
 
@@ -71,12 +69,12 @@ def test_validate_lead_payload_accepts_valid_input():
     assert cleaned["email"] == "priya@example.org"
 
 
-def test_sqlite_persistence_across_reinit(tmp_path: Path):
-    db_path = tmp_path / "nested" / "persist.db"
-    init_db(db_path)
+def test_postgres_persistence_across_reinit(database_url: str):
+    db_url = database_url
+    init_db(db_url)
 
     lead = create_lead(
-        db_path,
+        db_url,
         full_name="Alex Rivera",
         email="alex@example.org",
         phone="+1 555-390-1122",
@@ -87,7 +85,7 @@ def test_sqlite_persistence_across_reinit(tmp_path: Path):
     assert lead["email_status"] == "pending"
 
     update_lead_email_status(
-        db_path,
+        db_url,
         lead["id"],
         email_status="sent",
         email_error=None,
@@ -95,23 +93,23 @@ def test_sqlite_persistence_across_reinit(tmp_path: Path):
     )
 
     # Re-initializing DB should preserve existing rows
-    init_db(db_path)
-    rows = query_leads(db_path, search="Alex")
+    init_db(db_url)
+    rows = query_leads(db_url, search="Alex")
     assert len(rows) == 1
     assert rows[0]["email_status"] == "sent"
 
-    dup = find_recent_duplicate_lead(db_path, "ALEX@example.org", "Cloud Computing")
+    dup = find_recent_duplicate_lead(db_url, "ALEX@example.org", "Cloud Computing")
     assert dup is not None
     assert dup["id"] == lead["id"]
 
     log_chat_activity(
-        db_path,
+        db_url,
         session_id="sess-1",
         user_message="How long is Cloud Computing?",
         assistant_response="Cloud Computing is 8 weeks.",
         status="success",
     )
-    metrics = get_dashboard_metrics(db_path, COURSE_NAMES)
+    metrics = get_dashboard_metrics(db_url, COURSE_NAMES)
     assert metrics["total_leads"] == 1
     assert metrics["total_chats_count"] == 1
 

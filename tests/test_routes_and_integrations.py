@@ -165,7 +165,7 @@ def test_lead_submission_unconfigured_email_keeps_lead_and_warns(app, client):
     assert data["email_status"] == "not_configured"
     assert data["notification_warning"]
 
-    lead = get_lead_by_id(app.config["APP_CONFIG"].database_path, data["lead_id"])
+    lead = get_lead_by_id(app.config["APP_CONFIG"].database_url, data["lead_id"])
     assert lead is not None
     assert lead["full_name"] == "Maya Lin"
 
@@ -210,7 +210,7 @@ def test_lead_submission_email_success_and_failure_resilience(make_test_app):
     assert payload["reply_to"] == "sam@test.org"
     assert "Sam Patel" in payload["text"]
 
-    # Case 2: API fails, lead must still remain stored in SQLite
+    # Case 2: API fails, lead must still remain stored in Neon
     with patch(
         "services.email_service._post_resend",
         side_effect=urllib.error.URLError("Resend auth failed"),
@@ -231,7 +231,7 @@ def test_lead_submission_email_success_and_failure_resilience(make_test_app):
     assert d2["ok"] is True
     assert d2["email_sent"] is False
     assert d2["email_status"] == "failed"
-    stored = get_lead_by_id(app.config["APP_CONFIG"].database_path, d2["lead_id"])
+    stored = get_lead_by_id(app.config["APP_CONFIG"].database_url, d2["lead_id"])
     assert stored is not None
     assert stored["email_status"] == "failed"
     assert "Resend auth failed" in (stored["email_error"] or "")
@@ -316,7 +316,7 @@ def test_admin_auth_dashboard_filters_and_retry_email(make_test_app):
     assert "Carlos Mendez" not in filtered_html
 
     # Retry failed email for Carlos
-    leads = query_leads(app.config["APP_CONFIG"].database_path, search="Carlos")
+    leads = query_leads(app.config["APP_CONFIG"].database_url, search="Carlos")
     carlos_id = leads[0]["id"]
     dash_csrf = extract_csrf_token(dash_html)
     with patch("services.email_service._post_resend", return_value={"id": "email_retry"}):
@@ -413,16 +413,15 @@ def test_cross_origin_cors_and_cookie_settings(make_test_app):
     assert nav.headers["Location"].startswith("https://bizassist-ai-frontend.onrender.com/")
 
 
-def test_database_url_takes_precedence_over_sqlite_path():
+def test_database_url_is_required():
+    from app import create_app
     from config import AppConfig
+    import pytest
 
-    cfg = AppConfig.from_env(
-        {
-            "DATABASE_URL": "postgresql://user:pass@example.neon.tech/neondb?sslmode=require",
-            "DATABASE_PATH": "instance/ignored.db",
-        }
-    )
-    assert str(cfg.database_target).startswith("postgresql://")
+    cfg = AppConfig.from_env({"DATABASE_URL": "", "DATABASE_URL_UNPOOLED": ""})
+    assert cfg.database_target == ""
+    with pytest.raises(RuntimeError, match="DATABASE_URL is required"):
+        create_app(cfg)
 
 
 

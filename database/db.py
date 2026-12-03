@@ -1,8 +1,7 @@
-"""Database persistence layer for leads and chat activity.
+"""Database persistence layer for leads, courses, and chat activity.
 
-Supports both:
-- Neon Postgres in production, via the ``DATABASE_URL`` environment variable.
-- SQLite for local development and tests, via ``DATABASE_PATH``.
+Neon Postgres is the only supported database. Set ``DATABASE_URL`` (pooled) and
+``DATABASE_URL_UNPOOLED`` (direct, used for schema DDL).
 """
 
 from __future__ import annotations
@@ -10,7 +9,6 @@ from __future__ import annotations
 import json
 import threading
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import (
@@ -24,13 +22,12 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
-    event,
     func,
     select,
     text,
 )
 
-DatabaseTarget = Path | str
+DatabaseTarget = str
 
 from .seeds import SEED_COURSES
 
@@ -92,52 +89,41 @@ def utc_now_iso() -> str:
 
 
 def _normalize_url(target: DatabaseTarget) -> str:
-    """Convert a SQLite Path or Neon URL into a SQLAlchemy connection URL."""
-    if isinstance(target, Path):
-        target.parent.mkdir(parents=True, exist_ok=True)
-        return f"sqlite:///{target.as_posix()}"
-
+    """Normalize a Neon Postgres URL for SQLAlchemy."""
     raw = str(target or "").strip()
     if not raw:
-        return "sqlite://"
+        raise RuntimeError(
+            "DATABASE_URL is required. Set it to your Neon Postgres connection "
+            "string; SQLite is no longer supported."
+        )
     if raw.startswith("postgres://"):
         return "postgresql+psycopg://" + raw[len("postgres://") :]
     if raw.startswith("postgresql://"):
         return "postgresql+psycopg://" + raw[len("postgresql://") :]
+    if not raw.startswith("postgresql+psycopg://"):
+        raise RuntimeError(
+            "DATABASE_URL must be a Neon Postgres connection string "
+            "(postgresql://...). SQLite is no longer supported."
+        )
     return raw
 
 
 def get_engine(target: DatabaseTarget) -> Engine:
-    """Return a cached SQLAlchemy engine for the given target."""
+    """Return a cached SQLAlchemy engine for the given Neon Postgres URL."""
     url = _normalize_url(target)
     with _engines_lock:
         engine = _engines.get(url)
         if engine is None:
-            if url.startswith("sqlite"):
-                engine = create_engine(
-                    url,
-                    connect_args={"check_same_thread": False},
-                    future=True,
-                )
-
-                @event.listens_for(engine, "connect")
-                def _configure_sqlite(dbapi_connection, _connection_record) -> None:
-                    cursor = dbapi_connection.cursor()
-                    cursor.execute("PRAGMA journal_mode=WAL;")
-                    cursor.execute("PRAGMA foreign_keys=ON;")
-                    cursor.close()
-
-            else:
-                engine = create_engine(
-                    url,
-                    pool_pre_ping=True,
-                    pool_recycle=300,
-                    pool_size=2,
-                    max_overflow=3,
-                    future=True,
-                    # PgBouncer/Neon pooler doesn't support session-level prepared statements.
-                    connect_args={"prepare_threshold": None},
-                )
+            engine = create_engine(
+                url,
+                pool_pre_ping=True,
+                pool_recycle=300,
+                pool_size=2,
+                max_overflow=3,
+                future=True,
+                # PgBouncer/Neon pooler doesn't support session-level prepared statements.
+                connect_args={"prepare_threshold": None},
+            )
             _engines[url] = engine
         return engine
 

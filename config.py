@@ -34,22 +34,12 @@ def _parse_int(value: str | None, default: int) -> int:
         return default
 
 
-def resolve_database_path(raw_path: str | None) -> Path:
-    """Resolve DATABASE_PATH relative to project root unless already absolute."""
-    target = (raw_path or "instance/bizassist.db").strip() or "instance/bizassist.db"
-    path = Path(target)
-    if not path.is_absolute():
-        path = BASE_DIR / path
-    return path
-
-
 @dataclass
 class AppConfig:
     """Typed runtime configuration loaded from environment variables."""
 
     secret_key: str
     secret_key_is_ephemeral: bool
-    database_path: Path
     database_url: str
     database_url_unpooled: str
     session_cookie_secure: bool
@@ -101,7 +91,6 @@ class AppConfig:
         return cls(
             secret_key=secret_key,
             secret_key_is_ephemeral=secret_is_ephemeral,
-            database_path=resolve_database_path(env.get("DATABASE_PATH")),
             database_url=(env.get("DATABASE_URL") or "").strip(),
             database_url_unpooled=(env.get("DATABASE_URL_UNPOOLED") or "").strip(),
             session_cookie_secure=_parse_bool(env.get("SESSION_COOKIE_SECURE"), False),
@@ -135,16 +124,14 @@ class AppConfig:
         )
 
     @property
-    def database_target(self) -> object:
-        """Return the Neon Postgres URL when set, otherwise the local SQLite path."""
-        return self.database_url or self.database_path
+    def database_target(self) -> str:
+        """Return the Neon Postgres URL used for all database traffic."""
+        return self.database_url
 
     @property
-    def schema_target(self) -> object:
+    def schema_target(self) -> str:
         """Return a direct (non-pooled) target for schema creation when available."""
-        if self.database_url:
-            return self.database_url_unpooled or self.database_url
-        return self.database_target
+        return self.database_url_unpooled or self.database_url
 
     @property
     def email_configured(self) -> bool:
