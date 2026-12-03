@@ -393,6 +393,50 @@ def _is_key_configured(api_key: str) -> bool:
     return "your-gemini-api-key" not in lowered and "replace-with" not in lowered
 
 
+def is_ai_configured(config: AppConfig) -> bool:
+    """Return True when a non-placeholder Gemini API key is configured."""
+    return _is_key_configured(config.gemini_api_key)
+
+
+def check_gemini_connection(config: AppConfig) -> Dict[str, Any]:
+    """Make a tiny live Gemini request and report the exact failure for diagnostics."""
+    result: Dict[str, Any] = {
+        "configured": is_ai_configured(config),
+        "model": config.gemini_model,
+        "ok": False,
+        "error": None,
+    }
+    if not result["configured"]:
+        result["error"] = "GEMINI_API_KEY not configured"
+        return result
+
+    try:
+        client = genai.Client(
+            api_key=config.gemini_api_key,
+            http_options=types.HttpOptions(timeout=config.gemini_timeout_seconds * 1000),
+        )
+        response = client.models.generate_content(
+            model=config.gemini_model,
+            contents=[
+                types.Content(
+                    role="user",
+                    parts=[types.Part.from_text(text="Reply with exactly: OK")],
+                )
+            ],
+            config=types.GenerateContentConfig(temperature=0, max_output_tokens=64),
+        )
+        reply_text = (getattr(response, "text", None) or "").strip()
+        if reply_text:
+            result["ok"] = True
+            result["response"] = reply_text[:100]
+        else:
+            result["error"] = "Gemini returned an empty response."
+    except Exception as exc:  # noqa: BLE001 - diagnostic endpoint reports the real error
+        logger.exception("Gemini diagnostic check failed: %s", exc)
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    return result
+
+
 def generate_chat_reply(
     *,
     user_message: str,

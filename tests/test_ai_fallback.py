@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from services.ai_service import (
     build_fallback_reply,
     build_system_prompt,
+    check_gemini_connection,
     _match_courses,
 )
 
@@ -88,6 +91,20 @@ def test_system_prompt_requires_same_language_reply():
     assert "same language" in prompt
     assert "Hindi" in prompt
     assert "Hinglish" in prompt
+
+
+def test_gemini_diagnostic_reports_missing_key_without_calling_api():
+    config = SimpleNamespace(
+        gemini_api_key="",
+        gemini_model="gemini-3.5-flash-lite",
+        gemini_timeout_seconds=20,
+    )
+
+    status = check_gemini_connection(config)
+
+    assert status["configured"] is False
+    assert status["ok"] is False
+    assert "not configured" in status["error"]
 
 
 

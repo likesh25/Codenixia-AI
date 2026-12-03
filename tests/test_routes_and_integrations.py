@@ -15,6 +15,7 @@ def test_landing_page_and_health(client):
     health = client.get("/health")
     assert health.status_code == 200
     assert health.get_json()["status"] == "ok"
+    assert health.get_json()["ai_configured"] is False
 
     resp = client.get("/")
     assert resp.status_code == 200

@@ -45,7 +45,12 @@ from database.db import (
     update_lead_email_status,
     utc_now_iso,
 )
-from services.ai_service import MAX_HISTORY_MESSAGES, generate_chat_reply
+from services.ai_service import (
+    MAX_HISTORY_MESSAGES,
+    check_gemini_connection,
+    generate_chat_reply,
+    is_ai_configured,
+)
 from services.email_service import send_lead_notification
 from services.rate_limiter import SlidingWindowRateLimiter
 from services.validation import validate_chat_message, validate_lead_payload
@@ -87,6 +92,12 @@ def create_app(config: AppConfig | None = None) -> Flask:
             "DATABASE_URL is required. Set it to your Neon Postgres connection "
             "string; SQLite is no longer supported."
         )
+
+    logger.info(
+        "Gemini AI configured: %s (model=%s)",
+        is_ai_configured(app_config),
+        app_config.gemini_model,
+    )
 
     app = Flask(__name__)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
@@ -280,7 +291,16 @@ def create_app(config: AppConfig | None = None) -> Flask:
     def health():
         try:
             check_database(app_config.database_target)
-            return jsonify({"status": "ok", "database": "connected"}), 200
+            return (
+                jsonify(
+                    {
+                        "status": "ok",
+                        "database": "connected",
+                        "ai_configured": is_ai_configured(app_config),
+                    }
+                ),
+                200,
+            )
         except Exception:  # noqa: BLE001
             return jsonify({"status": "error", "database": "unavailable"}), 500
 
@@ -642,6 +662,11 @@ def create_app(config: AppConfig | None = None) -> Flask:
         data = dashboard_payload(search, course, email_status, sort)
         return jsonify({"ok": True, **data}), 200
 
+    @app.get("/api/admin/ai/status")
+    @admin_required
+    def api_admin_ai_status():
+        """Run a small live Gemini check and return the exact error for troubleshooting."""
+        return jsonify({"ok": True, "ai": check_gemini_connection(app_config)}), 200
 
     @app.get("/admin/api/leads")
     @admin_required
