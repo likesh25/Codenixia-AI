@@ -49,6 +49,7 @@ from services.ai_service import (
     MAX_HISTORY_MESSAGES,
     check_gemini_connection,
     generate_chat_reply,
+    get_server_network_info,
     is_ai_configured,
 )
 from services.email_service import send_lead_notification
@@ -666,7 +667,16 @@ def create_app(config: AppConfig | None = None) -> Flask:
     @admin_required
     def api_admin_ai_status():
         """Run a small live Gemini check and return the exact error for troubleshooting."""
-        return jsonify({"ok": True, "ai": check_gemini_connection(app_config)}), 200
+        return (
+            jsonify(
+                {
+                    "ok": True,
+                    "ai": check_gemini_connection(app_config),
+                    "server_network": get_server_network_info(),
+                }
+            ),
+            200,
+        )
 
     @app.get("/admin/api/leads")
     @admin_required

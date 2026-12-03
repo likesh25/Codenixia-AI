@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+import urllib.request
 from dataclasses import dataclass
 from typing import Any, Dict, List
 
@@ -435,6 +437,18 @@ def check_gemini_connection(config: AppConfig) -> Dict[str, Any]:
         logger.exception("Gemini diagnostic check failed: %s", exc)
         result["error"] = f"{type(exc).__name__}: {exc}"
     return result
+
+
+def get_server_network_info() -> Dict[str, Any]:
+    """Report the server's outbound location for Gemini geo-restriction debugging."""
+    try:
+        with urllib.request.urlopen("https://ipinfo.io/json", timeout=5) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        return {
+            key: data.get(key) for key in ("ip", "city", "region", "country", "org")
+        }
+    except Exception as exc:  # noqa: BLE001 - diagnostic only
+        return {"error": f"{type(exc).__name__}: {exc}"}
 
 
 def generate_chat_reply(
