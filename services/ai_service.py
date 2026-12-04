@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Dict, List
@@ -439,6 +440,66 @@ def check_gemini_connection(config: AppConfig) -> Dict[str, Any]:
     return result
 
 
+def _candidate_models(config: AppConfig) -> List[str]:
+    """Return the primary Gemini model followed by configured fallbacks."""
+    models: List[str] = []
+    for name in [config.gemini_model, *config.gemini_fallback_models]:
+        cleaned = (name or "").strip()
+        if cleaned and cleaned not in models:
+            models.append(cleaned)
+    return models
+
+
+def _is_transient_gemini_error(exc: Exception) -> bool:
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    if code in {429, 500, 502, 503, 504}:
+        return True
+    text = str(exc).lower()
+    return any(
+        token in text
+        for token in ("429", "500", "502", "503", "504", "high demand", "temporarily", "timeout", "unavailable")
+    )
+
+
+def _generate_gemini_response(
+    config: AppConfig,
+    contents: List[types.Content],
+    system_instruction: str,
+) -> tuple[Any, str]:
+    """Call Gemini, retrying transient failures and falling back across models."""
+    last_error: Exception | None = None
+    for model in _candidate_models(config):
+        for attempt in range(2):
+            try:
+                client = genai.Client(
+                    api_key=config.gemini_api_key,
+                    http_options=types.HttpOptions(
+                        timeout=config.gemini_timeout_seconds * 1000
+                    ),
+                )
+                response = client.models.generate_content(
+                    model=model,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        temperature=0.3,
+                        max_output_tokens=600,
+                    ),
+                )
+                return response, model
+            except Exception as exc:  # noqa: BLE001 - try retries/fallbacks before surfacing
+                last_error = exc
+                if attempt == 0 and _is_transient_gemini_error(exc):
+                    logger.warning("Gemini model %s was temporarily unavailable; retrying.", model)
+                    time.sleep(0.6)
+                    continue
+                logger.warning("Gemini model %s failed: %s", model, exc)
+                break
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("No Gemini model configured.")
+
+
 def get_server_network_info() -> Dict[str, Any]:
     """Report the server's outbound location for Gemini geo-restriction debugging."""
     try:
@@ -482,18 +543,10 @@ def generate_chat_reply(
     )
 
     try:
-        client = genai.Client(
-            api_key=config.gemini_api_key,
-            http_options=types.HttpOptions(timeout=config.gemini_timeout_seconds * 1000),
-        )
-        response = client.models.generate_content(
-            model=config.gemini_model,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=build_system_prompt(courses),
-                temperature=0.3,
-                max_output_tokens=600,
-            ),
+        response, used_model = _generate_gemini_response(
+            config,
+            contents,
+            build_system_prompt(courses),
         )
         reply_text = (getattr(response, "text", None) or "").strip()
         if not reply_text:
@@ -501,7 +554,7 @@ def generate_chat_reply(
         return ChatResult(
             reply=reply_text,
             used_fallback=False,
-            model=config.gemini_model,
+            model=used_model,
         )
     except Exception as exc:  # noqa: BLE001 - ensure resilient fallback on SDK/network/timeout error
         logger.exception("Gemini API request failed: %s", exc)

@@ -47,6 +47,7 @@ class AppConfig:
     frontend_origins: List[str]
     gemini_api_key: str
     gemini_model: str
+    gemini_fallback_models: List[str]
     gemini_timeout_seconds: int
     admin_username: str
     admin_password_hash: str
@@ -103,6 +104,14 @@ class AppConfig:
             gemini_api_key=(env.get("GEMINI_API_KEY") or "").strip(),
             gemini_model=(env.get("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
             or "gemini-3.5-flash-lite",
+            gemini_fallback_models=[
+                model.strip()
+                for model in (
+                    env.get("GEMINI_FALLBACK_MODELS")
+                    or "gemini-3.1-flash-lite,gemini-3.6-flash"
+                ).split(",")
+                if model.strip()
+            ],
             gemini_timeout_seconds=max(5, _parse_int(env.get("GEMINI_TIMEOUT_SECONDS"), 20)),
             admin_username=raw_admin_user,
             admin_password_hash=admin_password_hash,

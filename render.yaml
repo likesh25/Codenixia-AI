@@ -26,6 +26,8 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-3.1-flash-lite,gemini-3.6-flash
       - key: ADMIN_USERNAME
         value: admin@gmail.com
       - key: ADMIN_PASSWORD
